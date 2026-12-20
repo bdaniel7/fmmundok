@@ -12,14 +12,15 @@
     <string name="prev">Prev</string>
     <string name="next">Next</string>
     <string name="volume_up">+</string>
-    <string name="volume_down">-</string>
+    <string name="volume_down">−</string>
     <string name="browse">Browse (USB / Internet Radio)</string>
     <string name="menu">Menu</string>
     <string name="menu_internet_radio">Internet Radio</string>
     <string name="menu_dlna">DLNA Player</string>
     <string name="menu_usb">USB Player</string>
+    <string name="menu_fm">FM Radio</string>
     <string name="radio_picture">Radio picture</string>
-    <string name="add_radio">Add radio</string>
+    <string name="add_radio">Add Radio</string>
     <string name="back">Back</string>
     <string name="presets">Presets</string>
     <string name="folders">Browse</string>
@@ -27,4 +28,54 @@
     <string name="open_ir">Open Internet Radio</string>
     <string name="open_usb">Open USB / Media Player</string>
     <string name="open_dlna">Open DLNA</string>
+
+    <string name="no_radio_added">No radio added yet</string>
+    <string name="add_radio_intro_1">Add your Frontier Silicon smart radio</string>
+    <string name="add_radio_intro_2">to start streaming and control it from here.</string>
+    <string name="your_radio">YOUR RADIO</string>
+    <string name="connected">Connected</string>
+    <string name="select_radio">Select radio</string>
+    <string name="radio_ip_address">Radio IP address</string>
+    <string name="pin">PIN</string>
+    <string name="default_pin_note_1">Default PIN is usually 1234 unless you</string>
+    <string name="default_pin_note_2">changed it on the radio.</string>
+    <string name="disconnected">Disconnected</string>
+    <string name="now_playing">Now Playing</string>
+    <string name="mode_placeholder">Mode: -</string>
+    <string name="no_track">(no track)</string>
+    <string name="status">Status</string>
+    <string name="volume_placeholder">Volume: 0</string>
+
+    <string name="station_logo">Station logo</string>
+    <string name="live">Live</string>
+    <string name="file">File</string>
+    <string name="stream">Stream</string>
+    <string name="connecting_ellipsis">Connecting…</string>
+    <string name="connecting_note">This may take a few seconds</string>
+    <string name="available_servers">Available DLNA / UPnP servers</string>
+    <string name="no_dlna_servers">No DLNA servers found</string>
+    <string name="usb_files">USB files and folders</string>
+    <string name="no_usb_files">No USB files found</string>
+    <string name="saved_stations">saved stations</string>
+    <string name="mute">Mute</string>
+    <string name="unmute">Unmute</string>
+
+    <string name="file_playing">File playing</string>
+    <string name="file_details">File details</string>
+    <string name="file_name">File</string>
+    <string name="artist">Artist</string>
+    <string name="album">Album</string>
+    <string name="source">Source</string>
+    <string name="unknown">–</string>
+    <string name="no_file_selected">No file selected</string>
+
+    <string name="stream_info">Stream info</string>
+    <string name="stream_url">Stream URL</string>
+    <string name="bitrate">Bitrate</string>
+    <string name="format">Format</string>
+    <string name="not_provided">Not provided by radio</string>
+
+    <string name="browse_files">Browse files</string>
+    <string name="choose_file">Choose a file to play</string>
+    <string name="close_browse">Close browser</string>
 </resources>

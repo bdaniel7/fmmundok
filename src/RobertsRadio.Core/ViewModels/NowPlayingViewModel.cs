@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using RobertsRadio.Core.FsApi;
 using RobertsRadio.Core.Models;
 using RobertsRadio.Core.Services;
 
@@ -11,12 +12,19 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
   readonly IRadioService           radio;
   CancellationTokenSource?         pollCts;
   bool                             isScrubbing;
+  bool                             stoppedViaStop;
   int                              pollTicks;
 
     [ObservableProperty] string  title          = "Not connected";
     [ObservableProperty] string  subtitle       = "";
     [ObservableProperty] string  stationOrTrack = "";
+    [ObservableProperty] string  artist         = "";
+    [ObservableProperty] string  album          = "";
+    [ObservableProperty] string  extraText      = "";
     [ObservableProperty] string  artworkUri     = "";
+    [ObservableProperty] string? streamUrl      = null;
+    [ObservableProperty] string? bitrate        = null;
+    [ObservableProperty] string? format         = null;
     [ObservableProperty] string  modeLabel      = "";
     [ObservableProperty] string  statusText     = "";
     [ObservableProperty] double  durationMs;
@@ -103,6 +111,32 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>
+    /// Immediately after a nav.selectItem action the radio can still report metadata for the
+    /// previous track. Seed the view model with the selected file name so the file-playing
+    /// screen never shows the wrong details while the first poll catches up.
+    /// </summary>
+    public void ShowSelectedFile(string name)
+    {
+        StationOrTrack = name ?? "";
+        Title = StationOrTrack;
+        Artist = "";
+        Album = "";
+        ExtraText = "";
+        Subtitle = "";
+        ArtworkUri = "";
+        StreamUrl = null;
+        Bitrate = null;
+        Format = null;
+        DurationMs = 0;
+        PositionMs = 0;
+        PositionText = "0:00";
+        DurationText = "0:00";
+        CanSeek = false;
+        StatusText = "Loading file...";
+        Error = null;
+    }
+
     public void BeginScrub() => isScrubbing = true;
 
     public async Task EndScrubAsync(double positionMs)
@@ -121,19 +155,62 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
         }
     }
 
-    [RelayCommand] public Task PlayAsync() => safeAsync(() => radio.PlayAsync());
-    [RelayCommand] public Task PauseAsync() => safeAsync(() => radio.PauseAsync());
-    [RelayCommand] public Task StopAsync() => safeAsync(() => radio.StopAsync());
-    [RelayCommand] public Task PlayPauseAsync() => safeAsync(() => IsPlaying ? radio.PauseAsync() : radio.PlayAsync());
+    [RelayCommand] public Task PlayAsync()
+    {
+        stoppedViaStop = false;
+        return safeAsync(() => radio.PlayAsync());
+    }
+
+    [RelayCommand] public Task PauseAsync()
+    {
+        stoppedViaStop = false;
+        return safeAsync(() => radio.PauseAsync());
+    }
+
+    [RelayCommand] public Task StopAsync() => safeAsync(async () =>
+    {
+        await radio.StopAsync();
+        // USB/DLNA Stop is implemented as Pause on the 93i; show the user's intent
+        // until they explicitly play or pause again.
+        stoppedViaStop = true;
+    });
+
+    [RelayCommand]
+    public Task PlayPauseAsync() => safeAsync(async () =>
+    {
+        stoppedViaStop = false;
+        // Live modes (Internet Radio, FM, DAB, AUX) cannot pause a broadcast. Only
+        // Music Player (USB/DLNA) supports Pause; elsewhere this button is Play.
+        bool canPause;
+        try
+        {
+            var mode = await radio.GetCurrentModeAsync();
+            canPause = mode?.IsMusicPlayer ?? true;
+        }
+        catch
+        {
+            canPause = true;
+        }
+
+        // Read the radio's current play status right before toggling. The cached IsPlaying
+        // value can be stale (polling is deliberately slow when idle), which made a Pause tap
+        // send Play instead.
+        var status = await radio.GetPlayStatusAsync();
+        if (canPause && (status is FsApiNodes.PlayStatusValue.PLAYING or FsApiNodes.PlayStatusValue.LOADING))
+            await radio.PauseAsync();
+        else
+            await radio.PlayAsync();
+    });
     [RelayCommand] public Task NextAsync() => safeAsync(() => radio.NextAsync());
     [RelayCommand] public Task PreviousAsync() => safeAsync(() => radio.PreviousAsync());
-    [RelayCommand] public Task VolumeUpAsync() => safeAsync(async () => { Volume = Math.Min(32, Volume + 1); await radio.SetVolumeAsync(Volume); });
-    [RelayCommand] public Task VolumeDownAsync() => safeAsync(async () => { Volume = Math.Max(0, Volume - 1); await radio.SetVolumeAsync(Volume); });
+    [RelayCommand] public Task VolumeUpAsync() => safeAsync(async () => { Volume = Math.Min(FsApiNodes.Sys.Audio.VOLUME_MAX, Volume + 1); await radio.SetVolumeAsync(Volume); });
+    [RelayCommand] public Task VolumeDownAsync() => safeAsync(async () => { Volume = Math.Max(FsApiNodes.Sys.Audio.VOLUME_MIN, Volume - 1); await radio.SetVolumeAsync(Volume); });
+    [RelayCommand] public Task ToggleMuteAsync() => safeAsync(async () => { IsMuted = !IsMuted; await radio.SetMuteAsync(IsMuted); });
 
     public async Task SetVolumeAsync(int value)
     {
-        Volume = value;
-        await safeAsync(() => radio.SetVolumeAsync(value));
+        Volume = Math.Clamp(value, FsApiNodes.Sys.Audio.VOLUME_MIN, FsApiNodes.Sys.Audio.VOLUME_MAX);
+        await safeAsync(() => radio.SetVolumeAsync(Volume));
     }
 
     async Task pollLoopAsync(CancellationToken ct)
@@ -159,12 +236,22 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
 
     void applyNowPlaying(NowPlaying now, string? modeLabel, int volume)
     {
+        // A Pause that followed a Stop tap is presented as Stopped; any other
+        // status means the user actually resumed playback.
+        if (now.Status != FsApiNodes.PlayStatusValue.PAUSED) stoppedViaStop = false;
+
         ModeLabel = modeLabel ?? "";
         StationOrTrack = now.Name ?? "(no track)";
-        var parts = new[] { now.Artist, now.Album, now.Text }.Where(s => !string.IsNullOrWhiteSpace(s)).ToArray();
+        Artist = now.Artist ?? "";
+        Album = now.Album ?? "";
+        ExtraText = now.Text ?? "";
+        var parts = new[] { Artist, Album, ExtraText }.Where(s => !string.IsNullOrWhiteSpace(s)).ToArray();
         Subtitle = parts.Length > 0 ? string.Join(" • ", parts) : "";
         Title = StationOrTrack;
         ArtworkUri = now.GraphicUri ?? "";
+        StreamUrl = now.StreamUrl;
+        Bitrate = now.Bitrate;
+        Format = now.Format;
 
         DurationMs = now.Duration?.TotalMilliseconds ?? 0;
         if (!isScrubbing)
@@ -177,14 +264,13 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
 
         Volume = volume;
         VolumeText = $"Volume: {volume}";
-        IsPlaying = now.Status is 1 or 2;
+        IsPlaying = now.Status is FsApiNodes.PlayStatusValue.LOADING or FsApiNodes.PlayStatusValue.PLAYING;
         PlayPauseText = IsPlaying ? "Pause" : "Play";
         StatusText = now.Status switch
         {
-            1 => "Playing",
-            2 => "Playing",
-            3 => "Paused",
-            0 => "Stopped",
+            FsApiNodes.PlayStatusValue.LOADING or FsApiNodes.PlayStatusValue.PLAYING => "Playing",
+            FsApiNodes.PlayStatusValue.PAUSED => stoppedViaStop ? "Stopped" : "Paused",
+            FsApiNodes.PlayStatusValue.STOPPED => "Stopped",
             _ => $"Status {now.Status}"
         };
     }

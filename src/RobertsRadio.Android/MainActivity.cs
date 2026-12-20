@@ -3,6 +3,7 @@ using Android.Content;
 using Android.OS;
 using Android.Widget;
 using System.ComponentModel;
+using RobertsRadio.Core.FsApi;
 using RobertsRadio.Core.Models;
 using RobertsRadio.Core.ViewModels;
 
@@ -23,6 +24,12 @@ public class MainActivity : Activity
   Spinner  devicesSpinner  = null!;
   ImageButton addRadioButton = null!;
   global::Android.Views.View? addRadioPanel = null!;
+  global::Android.Views.View? emptyState = null!;
+  global::Android.Views.View? homeState = null!;
+  global::Android.Views.View? homeCard = null!;
+  TextView savedRadioNameText = null!;
+  TextView savedRadioHostText = null!;
+  TextView savedRadioStatusText = null!;
 
   TextView modeText       = null!;
   TextView trackText      = null!;
@@ -118,10 +125,16 @@ public class MainActivity : Activity
         radioImage = FindViewById<ImageView>(Resource.Id.radioImage)!;
         addRadioButton = FindViewById<ImageButton>(Resource.Id.addRadioButton)!;
         addRadioPanel = FindViewById(Resource.Id.addRadioPanel);
+        emptyState = FindViewById(Resource.Id.emptyState);
+        homeState = FindViewById(Resource.Id.homeState);
+        homeCard = FindViewById(Resource.Id.homeCard);
+        savedRadioNameText = FindViewById<TextView>(Resource.Id.savedRadioNameText)!;
+        savedRadioHostText = FindViewById<TextView>(Resource.Id.savedRadioHostText)!;
+        savedRadioStatusText = FindViewById<TextView>(Resource.Id.savedRadioStatusText)!;
 
         hostInput.Text = connectionVm.Host;
         pinInput.Text = connectionVm.Pin;
-        volumeBar.Max = 32;
+        volumeBar.Max = FsApiNodes.Sys.Audio.VOLUME_MAX;
 
         devicesAdapter = new ArrayAdapter<string>(this, Resource.Layout.spinner_item, new List<string> { "Manual IP" });
         devicesAdapter.SetDropDownViewResource(Resource.Layout.spinner_dropdown_item);
@@ -185,13 +198,15 @@ public class MainActivity : Activity
         };
 
         refreshButton.Click += async (_, _) => { await nowPlayingVm.RefreshAsync(); RunOnUiThread(syncFromViewModels); };
-        browseButton.Click += (_, _) => openBrowse();
+        browseButton.Click += (_, _) => openPlayer();
         menuButton.Click += (_, _) => showMenu();
         addRadioButton.Click += (_, _) =>
         {
             connectionVm.ToggleAddRadio();
             RunOnUiThread(syncFromViewModels);
         };
+        if (homeCard is not null)
+            homeCard.Click += (_, _) => openPlayer();
         playPauseButton.Click += async (_, _) => { await nowPlayingVm.PlayPauseAsync(); RunOnUiThread(syncFromViewModels); };
         stopButton.Click += async (_, _) => { await nowPlayingVm.StopAsync(); RunOnUiThread(syncFromViewModels); };
         nextButton.Click += async (_, _) => { await nowPlayingVm.NextAsync(); RunOnUiThread(syncFromViewModels); };
@@ -293,30 +308,44 @@ public class MainActivity : Activity
         {
             var mode = args.Item?.ItemId switch
             {
-                Resource.Id.menu_internet_radio => BrowseActivity.ModeInternetRadio,
-                Resource.Id.menu_dlna => BrowseActivity.ModeDlna,
-                Resource.Id.menu_usb => BrowseActivity.ModeUsb,
+                Resource.Id.menu_internet_radio => PlayerActivity.ModeInternetRadio,
+                Resource.Id.menu_fm => PlayerActivity.ModeFm,
+                Resource.Id.menu_dlna => PlayerActivity.ModeDlna,
+                Resource.Id.menu_usb => PlayerActivity.ModeUsb,
                 _ => null
             };
-            if (mode is not null) openBrowse(mode);
+            if (mode is not null) openPlayer(mode);
         };
         menu.Show();
     }
 
-    void openBrowse(string? mode = null)
+    void openPlayer(string? mode = null)
     {
-        var intent = new Intent(this, typeof(BrowseActivity));
+        var intent = new Intent(this, typeof(PlayerActivity));
         if (!string.IsNullOrWhiteSpace(mode))
-            intent.PutExtra(BrowseActivity.ExtraOpenMode, mode);
+            intent.PutExtra(PlayerActivity.ExtraMode, mode);
         StartActivity(intent);
     }
 
     void syncFromViewModels()
     {
+        var hasSaved = connectionVm.SavedRadios.Count > 0;
+        if (emptyState is not null)
+            emptyState.Visibility = hasSaved ? global::Android.Views.ViewStates.Gone : global::Android.Views.ViewStates.Visible;
+        if (homeState is not null)
+            homeState.Visibility = hasSaved ? global::Android.Views.ViewStates.Visible : global::Android.Views.ViewStates.Gone;
+
+        var display = connectionVm.ConnectedDevice
+                      ?? connectionVm.SelectedDevice
+                      ?? (hasSaved ? connectionVm.SavedRadios[0].ToDevice() : null);
+        if (display is not null)
+        {
+            savedRadioNameText.Text = display.Name;
+            savedRadioHostText.Text = display.Host;
+        }
+        savedRadioStatusText.Text = connectionVm.HasConnectedDevice ? GetString(Resource.String.connected) : connectionVm.Status;
+
         statusText.Text = connectionVm.Status;
-        radioImage.Visibility = connectionVm.HasConnectedDevice
-            ? global::Android.Views.ViewStates.Visible
-            : global::Android.Views.ViewStates.Gone;
         if (addRadioPanel is not null)
             addRadioPanel.Visibility = connectionVm.IsAddRadioVisible
                 ? global::Android.Views.ViewStates.Visible

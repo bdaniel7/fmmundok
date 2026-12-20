@@ -7,8 +7,8 @@
 - Min SDK: 23 (Android 6.0)
 - Target SDK: 36
 - Signed with the standard Android debug certificate (`CN=Android Debug`) so it can be sideloaded with `adb`.
-- Size: 10,173,286 bytes
-- SHA-256: `C29419A0C0581F9F43D5890C5D678A5D7C9F2A5E04AFA01717D68EA9863CA9D1`
+- Size: 11,126,199 bytes
+- SHA-256: `12DC874E820571E1160E1470B2CFD19E379D7B17C97C53D152EAF52D28C15135`
 
 ## Install
 

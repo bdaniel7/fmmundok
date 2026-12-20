@@ -79,6 +79,11 @@ public sealed class RadioService : IRadioService
         var caps = await tryGetInt(FsApiNodes.Play.CAPS, ct).ConfigureAwait(false);
         var mode = await tryGetString(FsApiNodes.Sys.Mode.CURRENT, ct).ConfigureAwait(false);
 
+        // Firmware-dependent: the 93i does not expose these, but newer FSAPI versions do.
+        var streamUrl = await tryGetString(FsApiNodes.Play.Info.URL, ct).ConfigureAwait(false);
+        var bitrate = await tryGetString(FsApiNodes.Play.Info.BITRATE, ct).ConfigureAwait(false);
+        var format = await tryGetString(FsApiNodes.Play.Info.FORMAT, ct).ConfigureAwait(false);
+
         return new NowPlaying(
             ModeId: mode,
             Status: status,
@@ -89,23 +94,56 @@ public sealed class RadioService : IRadioService
             GraphicUri: nullIfEmpty(graphic),
             Duration: durationMs is > 0 ? TimeSpan.FromMilliseconds(durationMs.Value) : null,
             Position: positionMs is >= 0 ? TimeSpan.FromMilliseconds(positionMs.Value) : null,
-            Caps: caps);
+            Caps: caps,
+            StreamUrl: nullIfEmpty(streamUrl),
+            Bitrate: nullIfEmpty(bitrate),
+            Format: nullIfEmpty(format));
     }
 
     public async Task<int> GetVolumeAsync(CancellationToken ct = default)
         => (await client.GetAsync(FsApiNodes.Sys.Audio.VOLUME, ct).ConfigureAwait(false))?.AsInt32() ?? 0;
 
     public Task SetVolumeAsync(int volume, CancellationToken ct = default)
-        => client.SetAsync(FsApiNodes.Sys.Audio.VOLUME, Math.Clamp(volume, 0, 32), ct);
+        => client.SetAsync(
+            FsApiNodes.Sys.Audio.VOLUME,
+            Math.Clamp(volume, FsApiNodes.Sys.Audio.VOLUME_MIN, FsApiNodes.Sys.Audio.VOLUME_MAX),
+            ct);
 
     public Task SetMuteAsync(bool muted, CancellationToken ct = default)
         => client.SetAsync(FsApiNodes.Sys.Audio.MUTE, muted ? 1 : 0, ct);
 
-    public Task PlayAsync(CancellationToken ct = default) => client.SetAsync(FsApiNodes.Play.CONTROL, 1, ct); // confirmed on 93i
-    public Task PauseAsync(CancellationToken ct = default) => client.SetAsync(FsApiNodes.Play.CONTROL, 2, ct); // to confirm
-    public Task StopAsync(CancellationToken ct = default) => client.SetAsync(FsApiNodes.Play.CONTROL, 0, ct); // to confirm
-    public Task NextAsync(CancellationToken ct = default) => client.SetAsync(FsApiNodes.Play.CONTROL, 3, ct); // to confirm
-    public Task PreviousAsync(CancellationToken ct = default) => client.SetAsync(FsApiNodes.Play.CONTROL, 4, ct); // to confirm
+    public async Task<int> GetPlayStatusAsync(CancellationToken ct = default)
+        => await tryGetInt(FsApiNodes.Play.STATUS, ct).ConfigureAwait(false) ?? 0;
+
+    public Task PlayAsync(CancellationToken ct = default) => client.SetAsync(FsApiNodes.Play.CONTROL, FsApiNodes.PlayControl.PLAY, ct);
+    public Task PauseAsync(CancellationToken ct = default) => client.SetAsync(FsApiNodes.Play.CONTROL, FsApiNodes.PlayControl.PAUSE, ct);
+    public async Task StopAsync(CancellationToken ct = default)
+    {
+        // The 93i reports FS_FAIL for control=0 in Music Player (USB/DLNA) mode;
+        // Pause is the only supported way to halt file playback there. Live tuner
+        // modes (FM/DAB/AUX) do not support Stop at all, so do not send a failing
+        // command for them.
+        var control = FsApiNodes.PlayControl.STOP_INTERNET_RADIO;
+        try
+        {
+            var mode = await GetCurrentModeAsync(ct).ConfigureAwait(false);
+            if (mode is not null)
+            {
+                if (mode.IsMusicPlayer)
+                    control = FsApiNodes.PlayControl.STOP_MUSIC_PLAYER;
+                else if (!mode.IsInternetRadio)
+                    return;
+            }
+        }
+        catch (Exception)
+        {
+            // Keep the standard Stop action if the mode cannot be read.
+        }
+
+        await client.SetAsync(FsApiNodes.Play.CONTROL, control, ct).ConfigureAwait(false);
+    }
+    public Task NextAsync(CancellationToken ct = default) => client.SetAsync(FsApiNodes.Play.CONTROL, FsApiNodes.PlayControl.NEXT, ct);
+    public Task PreviousAsync(CancellationToken ct = default) => client.SetAsync(FsApiNodes.Play.CONTROL, FsApiNodes.PlayControl.PREVIOUS, ct);
 
     public Task SeekAsync(TimeSpan position, CancellationToken ct = default)
     {

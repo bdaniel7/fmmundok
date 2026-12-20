@@ -1,50 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:background="@color/bg">
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:padding="16dp">
 
+        <!-- Header -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="56dp"
             android:orientation="horizontal"
             android:gravity="center_vertical">
 
             <TextView
+                android:id="@+id/titleText"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Roberts 93i Remote"
-                android:textSize="22sp"
-                android:textStyle="bold" />
-
-            <ImageButton
-                android:id="@+id/menuButton"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/menu"
-                android:src="@drawable/ic_menu"
-                android:scaleType="center" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:layout_marginTop="16dp">
-
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Connection"
-                android:textStyle="bold" />
+                android:text="@string/app_name"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:textColor="@color/text" />
 
             <ImageButton
                 android:id="@+id/addRadioButton"
@@ -53,39 +33,244 @@
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/add_radio"
                 android:src="@android:drawable/ic_input_add"
+                android:tint="@color/muted"
+                android:scaleType="center" />
+
+            <ImageButton
+                android:id="@+id/menuButton"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginStart="4dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/menu"
+                android:src="@drawable/ic_menu"
                 android:scaleType="center" />
         </LinearLayout>
 
-        <Spinner
-            android:id="@+id/devicesSpinner"
+        <View
             android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
+            android:layout_height="1dp"
+            android:background="@color/border" />
 
+        <!-- Empty state (Main.svg) -->
         <LinearLayout
-            android:id="@+id/addRadioPanel"
+            android:id="@+id/emptyState"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:gravity="center_horizontal"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="72dp"
+                android:layout_height="72dp"
+                android:layout_marginTop="168dp"
+                android:src="@drawable/ic_broadcast"
+                android:contentDescription="@string/no_radio_added" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:gravity="center"
+                android:text="@string/no_radio_added"
+                android:textColor="@color/text"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="center"
+                android:text="@string/add_radio_intro_1"
+                android:textColor="@color/muted"
+                android:textSize="13sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:text="@string/add_radio_intro_2"
+                android:textColor="@color/muted"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <!-- Saved radio card (Radio-Home.svg) -->
+        <LinearLayout
+            android:id="@+id/homeState"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:visibility="gone">
 
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:text="@string/your_radio"
+                android:textColor="@color/muted"
+                android:textSize="12sp" />
+
+            <LinearLayout
+                android:id="@+id/homeCard"
+                android:layout_width="match_parent"
+                android:layout_height="84dp"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:background="@drawable/card_background"
+                android:padding="12dp"
+                android:clickable="true"
+                android:focusable="true">
+
+                <ImageView
+                    android:id="@+id/radioImage"
+                    android:layout_width="56dp"
+                    android:layout_height="56dp"
+                    android:background="@drawable/logo_background"
+                    android:contentDescription="@string/radio_picture"
+                    android:padding="6dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/radio_93i" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/savedRadioNameText"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Radio"
+                        android:textColor="@color/text"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/savedRadioHostText"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text=""
+                        android:textColor="@color/muted"
+                        android:textSize="12sp" />
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
+
+                        <View
+                            android:layout_width="6dp"
+                            android:layout_height="6dp"
+                            android:background="@color/green" />
+
+                        <TextView
+                            android:id="@+id/savedRadioStatusText"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:text="@string/connected"
+                            android:textColor="@color/muted"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:src="@android:drawable/ic_media_next"
+                    android:tint="@color/muted"
+                    android:contentDescription="@string/select_radio" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Add radio form / toggle panel -->
+        <LinearLayout
+            android:id="@+id/addRadioPanel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginTop="24dp"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/radio_ip_address"
+                android:textColor="@color/muted"
+                android:textSize="12sp" />
+
             <EditText
                 android:id="@+id/hostInput"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="40dp"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/input_background"
                 android:hint="@string/host_hint"
-                android:inputType="textUri" />
+                android:inputType="textUri"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:textColor="@color/text"
+                android:textSize="14sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:text="@string/pin"
+                android:textColor="@color/muted"
+                android:textSize="12sp" />
 
             <EditText
                 android:id="@+id/pinInput"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="40dp"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/input_background"
                 android:hint="@string/pin_hint"
                 android:inputType="numberPassword"
-                android:text="1234" />
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="1234"
+                android:textColor="@color/text"
+                android:textSize="14sp" />
+
+            <Button
+                android:id="@+id/connectButton"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/accent_button_background"
+                android:text="@string/add_radio"
+                android:textColor="@android:color/white"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
+                android:text="@string/default_pin_note_1"
+                android:textColor="@color/muted"
+                android:textSize="11sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:text="@string/default_pin_note_2"
+                android:textColor="@color/muted"
+                android:textSize="11sp" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
                 android:orientation="horizontal">
 
                 <Button
@@ -96,13 +281,6 @@
                     android:text="@string/discover" />
 
                 <Button
-                    android:id="@+id/connectButton"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/connect" />
-
-                <Button
                     android:id="@+id/reconnectButton"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
@@ -111,64 +289,73 @@
             </LinearLayout>
         </LinearLayout>
 
+        <!-- Saved radio selector (kept for multi-radio setups) -->
+        <Spinner
+            android:id="@+id/devicesSpinner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/statusText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Disconnected"
-            android:layout_marginTop="8dp" />
-
-        <ImageView
-            android:id="@+id/radioImage"
-            android:layout_width="match_parent"
-            android:layout_height="140dp"
             android:layout_marginTop="8dp"
-            android:adjustViewBounds="true"
-            android:contentDescription="@string/radio_picture"
-            android:scaleType="fitCenter"
-            android:src="@drawable/radio_93i"
-            android:visibility="gone" />
+            android:text="@string/disconnected"
+            android:textColor="@color/muted"
+            android:textSize="12sp" />
 
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginTop="16dp"
-            android:background="#CCCCCC" />
-
-        <TextView
+        <LinearLayout
+            android:id="@+id/mainPlayerSection"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Now Playing"
-            android:textStyle="bold"
-            android:layout_marginTop="16dp" />
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="16dp"
+                android:background="@color/border" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="@string/now_playing"
+                android:textColor="@color/text"
+                android:textStyle="bold" />
 
         <TextView
             android:id="@+id/modeText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Mode: -" />
+            android:text="@string/mode_placeholder" />
 
         <TextView
             android:id="@+id/trackText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="(no track)"
+            android:layout_marginTop="8dp"
+            android:text="@string/no_track"
+            android:textColor="@color/text"
             android:textSize="18sp"
-            android:textStyle="bold"
-            android:layout_marginTop="8dp" />
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/subtitleText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="" />
+            android:textColor="@color/muted" />
 
         <TextView
             android:id="@+id/playStatusText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Status"
-            android:layout_marginTop="4dp" />
+            android:layout_marginTop="4dp"
+            android:text="@string/status"
+            android:textColor="@color/muted" />
 
         <SeekBar
             android:id="@+id/seekBar"
@@ -180,12 +367,14 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal">
+
             <TextView
                 android:id="@+id/positionText"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="0:00" />
+
             <TextView
                 android:id="@+id/durationText"
                 android:layout_width="wrap_content"
@@ -196,26 +385,30 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginTop="8dp">
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
             <Button
                 android:id="@+id/prevButton"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="@string/prev" />
+
             <Button
                 android:id="@+id/playPauseButton"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="@string/play" />
+
             <Button
                 android:id="@+id/stopButton"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="@string/stop" />
+
             <Button
                 android:id="@+id/nextButton"
                 android:layout_width="0dp"
@@ -228,14 +421,14 @@
             android:id="@+id/volumeText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Volume: 0"
-            android:layout_marginTop="12dp" />
+            android:layout_marginTop="12dp"
+            android:text="@string/volume_placeholder" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
             <Button
                 android:id="@+id/volumeDownButton"
@@ -263,15 +456,15 @@
             android:id="@+id/refreshButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/refresh"
-            android:layout_marginTop="8dp" />
+            android:layout_marginTop="8dp"
+            android:text="@string/refresh" />
 
-        <Button
-            android:id="@+id/browseButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/browse"
-            android:layout_marginTop="8dp" />
-
+            <Button
+                android:id="@+id/browseButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/browse" />
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>

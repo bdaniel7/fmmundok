@@ -88,12 +88,12 @@ public sealed class FsApiClient : IFsApiClient, IDisposable
         try
         {
             await ensureSessionAsync(ct).ConfigureAwait(false);
-            var xml = await getStringAsync(buildUri(path, sessionId!, extra), ct).ConfigureAwait(false);
+            var xml = await getWithSessionRetryAsync(sid => buildUri(path, sid, extra), ct).ConfigureAwait(false);
             var parsed = FsApiListResponse.Parse(xml);
             if (parsed is { IsOk: false, IsEnd: false } && isSessionError(parsed.Status))
             {
                 sessionId = await createSessionCoreAsync(pin, ct).ConfigureAwait(false);
-                xml = await getStringAsync(buildUri(path, sessionId!, extra), ct).ConfigureAwait(false);
+                xml = await getWithSessionRetryAsync(sid => buildUri(path, sid, extra), ct).ConfigureAwait(false);
                 parsed = FsApiListResponse.Parse(xml);
             }
             return parsed;
@@ -110,11 +110,11 @@ public sealed class FsApiClient : IFsApiClient, IDisposable
         try
         {
             await ensureSessionAsync(ct).ConfigureAwait(false);
-            var response = FsApiResponse.Parse(await getStringAsync(uriFactory(sessionId!), ct).ConfigureAwait(false));
+            var response = FsApiResponse.Parse(await getWithSessionRetryAsync(uriFactory, ct).ConfigureAwait(false));
             if (!response.IsOk && isSessionError(response.Status))
             {
                 sessionId = await createSessionCoreAsync(pin, ct).ConfigureAwait(false);
-                response = FsApiResponse.Parse(await getStringAsync(uriFactory(sessionId!), ct).ConfigureAwait(false));
+                response = FsApiResponse.Parse(await getWithSessionRetryAsync(uriFactory, ct).ConfigureAwait(false));
             }
             response.EnsureOk(node);
             return response;
@@ -148,6 +148,21 @@ public sealed class FsApiClient : IFsApiClient, IDisposable
         return sid;
     }
 
+    async Task<string> getWithSessionRetryAsync(Func<string, Uri> uriFactory, CancellationToken ct)
+    {
+        try
+        {
+            return await getStringAsync(uriFactory(sessionId!), ct).ConfigureAwait(false);
+        }
+        catch (FsApiException ex) when (ex.HttpStatus == HttpStatusCode.NotFound && !string.IsNullOrWhiteSpace(pin))
+        {
+            // The 93i answers HTTP 404 (not an FSAPI status) when sid is stale or unknown.
+            // Recreate the session once and replay the request with the new sid.
+            sessionId = await createSessionCoreAsync(pin, ct).ConfigureAwait(false);
+            return await getStringAsync(uriFactory(sessionId!), ct).ConfigureAwait(false);
+        }
+    }
+
     async Task<string> getStringAsync(Uri uri, CancellationToken ct)
     {
         // The 93i occasionally returns transient HTTP 404/500 for valid nodes; retry once.
@@ -162,7 +177,7 @@ public sealed class FsApiClient : IFsApiClient, IDisposable
                 if (response.IsSuccessStatusCode)
                     return body;
 
-                last = new FsApiException($"HTTP {(int)response.StatusCode} from FSAPI: {trimForMessage(body)}");
+                last = new FsApiException($"HTTP {(int)response.StatusCode} from FSAPI: {trimForMessage(body)}", httpStatus: response.StatusCode);
                 if ((int)response.StatusCode is not (404 or 500 or 503) || attempt == 1)
                     throw last;
             }

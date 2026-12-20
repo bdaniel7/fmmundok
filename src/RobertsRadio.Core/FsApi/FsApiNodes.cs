@@ -30,6 +30,10 @@ public static class FsApiNodes
             public const string MUTE = "netRemote.sys.audio.mute";        // GET => u8
             public const string EQ_PRESET = "netRemote.sys.audio.eqPreset";
             public const string VOLUME_STEPS = "netRemote.sys.caps.volumeSteps"; // NOT PRESENT on 93i
+
+            // Volume range on the Roberts 93i.
+            public const int VOLUME_MIN = 0;
+            public const int VOLUME_MAX = 32;
         }
 
         public static class Net
@@ -58,6 +62,11 @@ public static class FsApiNodes
             public const string ALBUM = "netRemote.play.info.album";
             public const string GRAPHIC_URI = "netRemote.play.info.graphicUri";
             public const string DURATION = "netRemote.play.info.duration"; // u32, MILLISECONDS (confirmed on 93i USB playback)
+
+            // Optional on newer firmware: the 93i returns FS_NODE_DOES_NOT_EXIST for all three.
+            public const string URL      = "netRemote.play.info.url";
+            public const string BITRATE  = "netRemote.play.info.bitrate";
+            public const string FORMAT   = "netRemote.play.info.format";
         }
     }
 
@@ -100,25 +109,31 @@ public static class FsApiNodes
     }
 
     /// <summary>
-    /// Play control values. Confirm exact semantics on 93i in M0.
+    /// netRemote.play.control values. These are actions, not state.
+    /// The 93i uses 0 to stop Internet Radio, but rejects 0 in Music Player
+    /// (USB/DLNA) mode; there, 2 (pause) is the supported way to halt playback.
     /// </summary>
     public static class PlayControl
     {
+        public const int STOP = 0;
         public const int PLAY = 1;
         public const int PAUSE = 2;
-        public const int STOP = 2; // on some devices pause==stop; verify
         public const int NEXT = 3;
         public const int PREVIOUS = 4;
+
+        // Mode-specific Stop actions confirmed on firmware RD93i_V2.10.13c.
+        public const int STOP_INTERNET_RADIO = STOP;
+        public const int STOP_MUSIC_PLAYER = PAUSE;
     }
 
     /// <summary>
-    /// Play status values (common FS mapping; confirm on 93i).
+    /// netRemote.play.status values. The 93i reports 2 while actively playing USB/DLNA files.
     /// </summary>
     public static class PlayStatusValue
     {
         public const int STOPPED = 0;
-        public const int PLAYING = 1;
-        public const int PAUSED = 2;
-        public const int BUFFERING = 3; // verify
+        public const int LOADING = 1;
+        public const int PLAYING = 2;
+        public const int PAUSED = 3;
     }
 }

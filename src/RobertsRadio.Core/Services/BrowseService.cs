@@ -13,6 +13,7 @@ public sealed class BrowseService : IBrowseService
   static readonly TimeSpan navSettleTimeout = TimeSpan.FromSeconds(5);
   static readonly TimeSpan navSettlePoll    = TimeSpan.FromMilliseconds(250);
   static readonly TimeSpan actionSettle     = TimeSpan.FromMilliseconds(200);
+  const int                 PageSize        = 50;
 
   readonly IRadioService     radio;
   readonly List<BrowseLevel> levels = new();
@@ -46,6 +47,7 @@ public sealed class BrowseService : IBrowseService
         var page = await waitForNavAsync(ct).ConfigureAwait(false);
         applyPage(page);
         updateBreadcrumb();
+        await LoadAllAsync(ct: ct).ConfigureAwait(false);
     }
 
     public async Task RefreshAsync(CancellationToken ct = default)
@@ -55,6 +57,7 @@ public sealed class BrowseService : IBrowseService
         StatusText = "Refreshing...";
         var page = await waitForNavAsync(ct).ConfigureAwait(false);
         applyPage(page);
+        await LoadAllAsync(ct: ct).ConfigureAwait(false);
     }
 
     public async Task LoadMoreAsync(CancellationToken ct = default)
@@ -64,24 +67,50 @@ public sealed class BrowseService : IBrowseService
 
         State = BrowseState.Loading;
         StatusText = "Loading more...";
-        var next = await radio.GetNavPageAsync(page.Items.Count, 50, ct).ConfigureAwait(false);
-        if (next.Items.Count == 0 && !next.IsReady)
+
+        // LIST_GET_NEXT/<node>/<start> is exclusive: <start> is the key of the last row already
+        // received, not the number of rows received. Using Items.Count skips a row and can walk
+        // past the end of the list, where the 93i answers FS_FAIL instead of FS_LIST_END.
+        var start = page.Items.Count == 0 ? -1 : page.Items[^1].Key;
+        var next = await radio.GetNavPageAsync(start, PageSize, ct).ConfigureAwait(false);
+
+        if (next.Items.Count == 0 || !next.IsReady)
         {
-            applyPage(next);
+            // An FS_FAIL/empty response to a next-page request means "no more rows".
+            // Keep the rows already loaded and retire the button rather than showing an error.
+            page = page with
+            {
+                Status = next.IsReady ? next.Status : "FS_LIST_END",
+                Error = "",
+                IsEnd = true
+            };
+            State = BrowseState.Ready;
+            StatusText = describe(page);
             return;
         }
 
-        var items = page.Items.Concat(next.Items).ToList();
+        // De-duplicate: firmware may echo the boundary row even with the exclusive cursor.
+        var merged = new Dictionary<int, NavItem>();
+        foreach (var item in page.Items) merged[item.Key] = item;
+        foreach (var item in next.Items) merged[item.Key] = item;
+
         page = page with
         {
-            Items = items,
+            Items = merged.Values.OrderBy(i => i.Key).ToList(),
             Status = next.Status,
             Error = next.Error,
-            NumItems = next.NumItems,
+            NumItems = Math.Max(page.NumItems, next.NumItems),
             IsEnd = next.IsEnd
         };
         State = BrowseState.Ready;
         StatusText = describe(page);
+    }
+
+    public async Task LoadAllAsync(int maxPages = 10, CancellationToken ct = default)
+    {
+        ensureOpen();
+        for (var i = 0; i < maxPages && CanLoadMore; i++)
+            await LoadMoreAsync(ct).ConfigureAwait(false);
     }
 
     public async Task SelectAsync(NavItem item, CancellationToken ct = default)
@@ -107,6 +136,7 @@ public sealed class BrowseService : IBrowseService
         var page = await waitForNavAsync(ct).ConfigureAwait(false);
         applyPage(page);
         updateBreadcrumb();
+        await LoadAllAsync(ct: ct).ConfigureAwait(false);
     }
 
     public async Task BackAsync(CancellationToken ct = default)
@@ -133,6 +163,7 @@ public sealed class BrowseService : IBrowseService
         await Task.Delay(actionSettle, ct).ConfigureAwait(false);
         var page = await waitForNavAsync(ct).ConfigureAwait(false);
         applyPage(page);
+        await LoadAllAsync(ct: ct).ConfigureAwait(false);
         StatusText = levels.Count == 0 ? "Back at root." : $"Back to {levels[^1].Label}";
         updateBreadcrumb();
     }
@@ -151,7 +182,7 @@ public sealed class BrowseService : IBrowseService
         {
             try
             {
-                page = await radio.GetNavPageAsync(-1, 50, ct).ConfigureAwait(false);
+                page = await radio.GetNavPageAsync(-1, PageSize, ct).ConfigureAwait(false);
                 // OK/LIST_END is ready. FS_FAIL with an error string is also a terminal answer:
                 // surfacing it is more useful than polling until timeout.
                 if (page.IsReady || page.IsFailed || (!string.IsNullOrWhiteSpace(page.Error) && page.Items.Count == 0))

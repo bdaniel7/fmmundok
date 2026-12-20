@@ -23,6 +23,54 @@ public class BrowseServiceTests
     }
 
     [Test]
+    public async Task OpenAsync_UsesLastItemKeyAsNextPageCursorAndLoadsAllRows()
+    {
+        var radio = new FakeRadioService();
+        radio.Modes.Add(new RadioMode("MP", "Music player", 3, true));
+        radio.Pages.Enqueue(pageWith(20, false, keys(0, 10).ToArray()));
+        radio.Pages.Enqueue(pageWith(20, true, keys(10, 20).ToArray()));
+        var service = new BrowseService(radio);
+
+        await service.OpenAsync("MP");
+
+        // The 93i's LIST_GET_NEXT start is the last key returned (exclusive), not a row count.
+        Assert.That(radio.NavPageStarts, Is.EqualTo(new[] { -1, 9 }));
+        Assert.That(service.Items.Select(i => i.Key), Is.EqualTo(Enumerable.Range(0, 20)));
+        Assert.That(service.CanLoadMore, Is.False);
+    }
+
+    [Test]
+    public async Task NextPageAtEndKeepsRowsAndIsNotAnError()
+    {
+        var radio = new FakeRadioService();
+        radio.Modes.Add(new RadioMode("MP", "Music player", 3, true));
+        radio.Pages.Enqueue(pageWith(10, false, keys(0, 10).ToArray()));
+        radio.Pages.Enqueue(new NavPage(Array.Empty<NavItem>(), "FS_FAIL", "", 10, false));
+        var service = new BrowseService(radio);
+
+        await service.OpenAsync("MP");
+
+        Assert.That(service.State, Is.EqualTo(BrowseState.Ready));
+        Assert.That(service.Items.Count, Is.EqualTo(10));
+        Assert.That(service.CanLoadMore, Is.False);
+        Assert.That(service.StatusText, Does.Not.Contain("fail"));
+    }
+
+    [Test]
+    public async Task OverlappingPageDoesNotDuplicateRows()
+    {
+        var radio = new FakeRadioService();
+        radio.Modes.Add(new RadioMode("MP", "Music player", 3, true));
+        radio.Pages.Enqueue(pageWith(20, false, keys(0, 10).ToArray()));
+        radio.Pages.Enqueue(pageWith(20, true, keys(9, 20).ToArray()));
+        var service = new BrowseService(radio);
+
+        await service.OpenAsync("MP");
+
+        Assert.That(service.Items.Select(i => i.Key), Is.EqualTo(Enumerable.Range(0, 20)));
+    }
+
+    [Test]
     public async Task SelectContainer_UsesNavigateWithItemKey()
     {
         var radio = new FakeRadioService();
@@ -93,6 +141,13 @@ public class BrowseServiceTests
     static NavPage page(params NavItem[] items)
         => new(items, "FS_OK", "", items.Length, true);
 
+    static NavPage pageWith(int numItems, bool isEnd, params NavItem[] items)
+        => new(items, "FS_OK", "", numItems, isEnd);
+
+    static IEnumerable<NavItem> keys(int fromInclusive, int toExclusive)
+        => Enumerable.Range(fromInclusive, toExclusive - fromInclusive)
+                      .Select(i => new NavItem(i, $"item{i}", 1, 3));
+
     sealed class FakeRadioService : IRadioService
     {
         public List<RadioMode> Modes { get; } = new();
@@ -102,6 +157,7 @@ public class BrowseServiceTests
         public List<int> SelectItemKeys { get; } = new();
         public List<int> NavigateValues { get; } = new();
         public List<int> SelectPresetKeys { get; } = new();
+        public List<int> NavPageStarts { get; } = new();
 
         public Task<IReadOnlyList<RadioMode>> GetModesAsync(CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<RadioMode>>(Modes);
@@ -118,6 +174,7 @@ public class BrowseServiceTests
         public Task SetPowerAsync(bool on, CancellationToken ct = default) => Task.CompletedTask;
         public Task<NowPlaying> GetNowPlayingAsync(CancellationToken ct = default)
             => Task.FromResult(new NowPlaying("MP", 2, "track.mp3", null, null, null, null, null, null, 509));
+        public Task<int> GetPlayStatusAsync(CancellationToken ct = default) => Task.FromResult(2);
         public Task<int> GetVolumeAsync(CancellationToken ct = default) => Task.FromResult(10);
         public Task SetVolumeAsync(int volume, CancellationToken ct = default) => Task.CompletedTask;
         public Task SetMuteAsync(bool muted, CancellationToken ct = default) => Task.CompletedTask;
@@ -138,7 +195,10 @@ public class BrowseServiceTests
             => Task.FromResult<IReadOnlyList<NavItem>>(Pages.Count > 0 ? Pages.Dequeue().Items : Array.Empty<NavItem>());
 
         public Task<NavPage> GetNavPageAsync(int start = -1, int maxItems = 50, CancellationToken ct = default)
-            => Task.FromResult(Pages.Count > 0 ? Pages.Dequeue() : page());
+        {
+            NavPageStarts.Add(start);
+            return Task.FromResult(Pages.Count > 0 ? Pages.Dequeue() : page());
+        }
 
         public Task<int> GetNavNumItemsAsync(CancellationToken ct = default) => Task.FromResult(0);
 

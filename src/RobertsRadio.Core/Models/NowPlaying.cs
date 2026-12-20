@@ -10,7 +10,10 @@ public sealed record NowPlaying(
     string? GraphicUri,
     TimeSpan? Duration,
     TimeSpan? Position,
-    int? Caps)
+    int? Caps,
+    string? StreamUrl = null,
+    string? Bitrate = null,
+    string? Format = null)
 {
     public bool IsPlaying => Status == 2 /* observed playing */ || Status == 1;
     public bool IsPaused => Status == 0 || Status == 3; // TBD confirm mapping

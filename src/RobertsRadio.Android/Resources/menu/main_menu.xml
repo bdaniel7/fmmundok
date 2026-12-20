@@ -4,6 +4,9 @@
         android:id="@+id/menu_internet_radio"
         android:title="@string/menu_internet_radio" />
     <item
+        android:id="@+id/menu_fm"
+        android:title="@string/menu_fm" />
+    <item
         android:id="@+id/menu_dlna"
         android:title="@string/menu_dlna" />
     <item

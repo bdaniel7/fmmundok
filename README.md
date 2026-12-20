@@ -250,7 +250,7 @@ UX notes: keep transport controls reachable; show buffering/play state clearly; 
 
 **MVP = M0-M3** (connect + internet radio + USB with seek). DLNA (M4) follows on the same browse/play infrastructure.
 
-**Status:** M0-M5 are implemented. M2 added the shared `IBrowseService`/`BrowseViewModel` for FSAPI nav plus Internet Radio browse/presets (`docs/m2-report.md`). M3 added USB/Media Player browse: nav must be activated with `nav.state=1`, folders are entered via `nav.action.navigate?value=<item key>`, playable rows use `selectItem`, and back replays the container path (`docs/m3-report.md`). M4 reuses that flow for DLNA via the radio's "Shared media" MP folder (`docs/m4-report.md`). Seek uses milliseconds end-to-end. M5 hardened sessions/reconnect, adaptive polling, error surfacing and Android lifecycle (`docs/m5-report.md`). Both Android targets build and 18 core tests pass.
+**Status:** M0-M5 are implemented. M2 added the shared `IBrowseService`/`BrowseViewModel` for FSAPI nav plus Internet Radio browse/presets (`docs/m2-report.md`). M3 added USB/Media Player browse: nav must be activated with `nav.state=1`, folders are entered via `nav.action.navigate?value=<item key>`, playable rows use `selectItem`, and back replays the container path (`docs/m3-report.md`). M4 reuses that flow for DLNA via the radio's "Shared media" MP folder (`docs/m4-report.md`). Seek uses milliseconds end-to-end. M5 hardened sessions/reconnect, adaptive polling, error surfacing and Android lifecycle (`docs/m5-report.md`). Both Android targets build and 24 core tests pass.
 
 ## 9. Deliverables
 

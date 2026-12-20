@@ -89,6 +89,46 @@ public class FsApiClientTests
     }
 
     [Test]
+    public async Task GetAsync_RecreatesSessionAfterHttp404()
+    {
+        var sessions = 0;
+        var handler = new StubHandler(req =>
+        {
+            var url = req.RequestUri!.ToString();
+            if (url.Contains("CREATE_SESSION"))
+            {
+                sessions++;
+                var sid = sessions == 1 ? "old" : "new";
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent($"<fsapiResponse><status>FS_OK</status><sessionId>{sid}</sessionId></fsapiResponse>")
+                };
+            }
+            if (url.Contains("GET/netRemote.sys.mode"))
+            {
+                // The 93i returns a bare HTTP 404 for an expired sid.
+                return url.Contains("sid=old")
+                    ? new HttpResponseMessage(HttpStatusCode.NotFound) { Content = new StringContent("not found") }
+                    : new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent("<fsapiResponse><status>FS_OK</status><value><u32>3</u32></value></fsapiResponse>")
+                    };
+            }
+            return new HttpResponseMessage(HttpStatusCode.NotFound) { Content = new StringContent("not found") };
+        });
+
+        using var http = new HttpClient(handler);
+        using var client = new FsApiClient(new Uri("http://10.0.0.36/fsapi"), http);
+        await client.CreateSessionAsync("1234");
+
+        var value = await client.GetAsync(FsApiNodes.Sys.Mode.CURRENT);
+
+        Assert.That(sessions, Is.EqualTo(2));
+        Assert.That(value!.AsInt32(), Is.EqualTo(3));
+        Assert.That(handler.Requests.Last().RequestUri!.Query, Does.Contain("sid=new"));
+    }
+
+    [Test]
     public async Task ListGetNextAsync_RecreatesSessionAfterInvalidSession()
     {
         var sessions = 0;

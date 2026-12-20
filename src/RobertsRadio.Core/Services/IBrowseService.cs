@@ -27,6 +27,7 @@ public interface IBrowseService
     Task OpenAsync(string modeIdOrKey, CancellationToken ct = default);
     Task RefreshAsync(CancellationToken ct = default);
     Task LoadMoreAsync(CancellationToken ct = default);
+    Task LoadAllAsync(int maxPages = 10, CancellationToken ct = default);
     Task SelectAsync(NavItem item, CancellationToken ct = default);
     Task BackAsync(CancellationToken ct = default);
 

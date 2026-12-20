@@ -10,6 +10,7 @@ public interface IRadioService
     Task SetPowerAsync(bool on, CancellationToken ct = default);
 
     Task<NowPlaying> GetNowPlayingAsync(CancellationToken ct = default);
+    Task<int> GetPlayStatusAsync(CancellationToken ct = default);
     Task<int> GetVolumeAsync(CancellationToken ct = default);
     Task SetVolumeAsync(int volume, CancellationToken ct = default);
     Task SetMuteAsync(bool muted, CancellationToken ct = default);

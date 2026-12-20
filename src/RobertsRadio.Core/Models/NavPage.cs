@@ -14,5 +14,8 @@ public sealed record NavPage(
     public bool IsReady => Status is "FS_OK" or "FS_LIST_END";
     public bool IsBlocked => Status == "FS_NODE_BLOCKED";
     public bool IsFailed => Status == "FS_FAIL";
-    public bool CanLoadMore => !IsEnd && (NumItems < 0 || Items.Count < NumItems);
+    // FSAPI keys are the values passed back as the LIST_GET_NEXT start cursor, so the last
+    // key (not the row count) decides whether another page is available.
+    public bool CanLoadMore => !IsEnd &&
+        (NumItems < 0 || Items.Count == 0 || Items.Count < NumItems || (Items.Count > 0 && Items[^1].Key < NumItems - 1));
 }

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/menu_internet_radio"
+        android:title="@string/menu_internet_radio" />
+    <item
+        android:id="@+id/menu_dlna"
+        android:title="@string/menu_dlna" />
+    <item
+        android:id="@+id/menu_usb"
+        android:title="@string/menu_usb" />
+</menu>

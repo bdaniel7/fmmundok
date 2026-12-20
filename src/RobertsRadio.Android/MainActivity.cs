@@ -1,0 +1,345 @@
+using Android.App;
+using Android.Content;
+using Android.OS;
+using Android.Widget;
+using System.ComponentModel;
+using RobertsRadio.Core.Models;
+using RobertsRadio.Core.ViewModels;
+
+namespace RobertsRadio.Android;
+
+[Activity(Label = "@string/app_name", MainLauncher = true)]
+public class MainActivity : Activity
+{
+  ConnectionViewModel connectionVm = null!;
+  NowPlayingViewModel nowPlayingVm = null!;
+
+  EditText hostInput       = null!;
+  EditText pinInput        = null!;
+  Button   discoverButton  = null!;
+  Button   connectButton   = null!;
+  Button   reconnectButton = null!;
+  TextView statusText      = null!;
+  Spinner  devicesSpinner  = null!;
+  ImageButton addRadioButton = null!;
+  global::Android.Views.View? addRadioPanel = null!;
+
+  TextView modeText       = null!;
+  TextView trackText      = null!;
+  TextView subtitleText   = null!;
+  TextView playStatusText = null!;
+  TextView positionText   = null!;
+  TextView durationText   = null!;
+  SeekBar  seekBar        = null!;
+  SeekBar  volumeBar      = null!;
+  TextView volumeText     = null!;
+  Button   prevButton     = null!;
+  Button   playPauseButton = null!;
+  Button   stopButton     = null!;
+  Button   nextButton     = null!;
+  Button   volumeDownButton = null!;
+  Button   volumeUpButton = null!;
+  Button   refreshButton  = null!;
+  Button   browseButton   = null!;
+  ImageButton menuButton  = null!;
+  ImageView   radioImage  = null!;
+
+  ArrayAdapter<string>?        devicesAdapter;
+  readonly  List<RadioDevice>  devices = new();
+  bool                         scrubbing;
+  bool                         autoConnectAttempted;
+  bool                         suppressSelection;
+  PropertyChangedEventHandler? connectionHandler;
+  PropertyChangedEventHandler? nowPlayingHandler;
+
+    protected override void OnCreate(Bundle? savedInstanceState)
+    {
+        base.OnCreate(savedInstanceState);
+        SetContentView(Resource.Layout.activity_main);
+
+        connectionVm = AppServices.Get<ConnectionViewModel>();
+        nowPlayingVm = AppServices.Get<NowPlayingViewModel>();
+
+        bindViews();
+        wireEvents();
+        syncFromViewModels();
+        _ = startupAsync();
+    }
+
+    protected override void OnResume()
+    {
+        base.OnResume();
+        nowPlayingVm.StartPolling();
+    }
+
+    protected override void OnPause()
+    {
+        nowPlayingVm.StopPolling();
+        base.OnPause();
+    }
+
+    protected override void OnDestroy()
+    {
+        if (connectionHandler is not null)
+            connectionVm.PropertyChanged -= connectionHandler;
+        if (nowPlayingHandler is not null)
+            nowPlayingVm.PropertyChanged -= nowPlayingHandler;
+        base.OnDestroy();
+    }
+
+    void bindViews()
+    {
+        hostInput = FindViewById<EditText>(Resource.Id.hostInput)!;
+        pinInput = FindViewById<EditText>(Resource.Id.pinInput)!;
+        discoverButton = FindViewById<Button>(Resource.Id.discoverButton)!;
+        connectButton = FindViewById<Button>(Resource.Id.connectButton)!;
+        reconnectButton = FindViewById<Button>(Resource.Id.reconnectButton)!;
+        statusText = FindViewById<TextView>(Resource.Id.statusText)!;
+        devicesSpinner = FindViewById<Spinner>(Resource.Id.devicesSpinner)!;
+
+        modeText = FindViewById<TextView>(Resource.Id.modeText)!;
+        trackText = FindViewById<TextView>(Resource.Id.trackText)!;
+        subtitleText = FindViewById<TextView>(Resource.Id.subtitleText)!;
+        playStatusText = FindViewById<TextView>(Resource.Id.playStatusText)!;
+        positionText = FindViewById<TextView>(Resource.Id.positionText)!;
+        durationText = FindViewById<TextView>(Resource.Id.durationText)!;
+        seekBar = FindViewById<SeekBar>(Resource.Id.seekBar)!;
+        volumeBar = FindViewById<SeekBar>(Resource.Id.volumeBar)!;
+        volumeText = FindViewById<TextView>(Resource.Id.volumeText)!;
+        prevButton = FindViewById<Button>(Resource.Id.prevButton)!;
+        playPauseButton = FindViewById<Button>(Resource.Id.playPauseButton)!;
+        stopButton = FindViewById<Button>(Resource.Id.stopButton)!;
+        nextButton = FindViewById<Button>(Resource.Id.nextButton)!;
+        volumeDownButton = FindViewById<Button>(Resource.Id.volumeDownButton)!;
+        volumeUpButton = FindViewById<Button>(Resource.Id.volumeUpButton)!;
+        refreshButton = FindViewById<Button>(Resource.Id.refreshButton)!;
+        browseButton = FindViewById<Button>(Resource.Id.browseButton)!;
+        menuButton = FindViewById<ImageButton>(Resource.Id.menuButton)!;
+        radioImage = FindViewById<ImageView>(Resource.Id.radioImage)!;
+        addRadioButton = FindViewById<ImageButton>(Resource.Id.addRadioButton)!;
+        addRadioPanel = FindViewById(Resource.Id.addRadioPanel);
+
+        hostInput.Text = connectionVm.Host;
+        pinInput.Text = connectionVm.Pin;
+        volumeBar.Max = 32;
+
+        devicesAdapter = new ArrayAdapter<string>(this, Resource.Layout.spinner_item, new List<string> { "Manual IP" });
+        devicesAdapter.SetDropDownViewResource(Resource.Layout.spinner_dropdown_item);
+        devicesSpinner.Adapter = devicesAdapter;
+    }
+
+    void wireEvents()
+    {
+        discoverButton.Click += async (_, _) =>
+        {
+            connectionVm.Host = hostInput.Text ?? "";
+            connectionVm.Pin = pinInput.Text ?? "";
+            await connectionVm.DiscoverAsync();
+            RunOnUiThread(() => refreshDevices());
+        };
+
+        connectButton.Click += async (_, _) =>
+        {
+            connectionVm.Host = hostInput.Text ?? "";
+            connectionVm.Pin = pinInput.Text ?? "";
+            if (devicesSpinner.SelectedItemPosition > 0 && devicesSpinner.SelectedItemPosition - 1 < devices.Count)
+                connectionVm.SelectedDevice = devices[devicesSpinner.SelectedItemPosition - 1];
+            else
+                connectionVm.SelectedDevice = null;
+
+            await connectionVm.ConnectAsync();
+            RunOnUiThread(() => { refreshDevices(selectFirst: true); hostInput.Text = connectionVm.Host; pinInput.Text = connectionVm.Pin; syncFromViewModels(); });
+            await nowPlayingVm.RefreshAsync();
+            RunOnUiThread(syncFromViewModels);
+        };
+
+        devicesSpinner.ItemSelected += async (_, e) =>
+        {
+            // When a known radio is selected from the list, connect to it directly.
+            if (suppressSelection || !autoConnectAttempted) return;
+            if (e.Position <= 0 || e.Position - 1 >= devices.Count) return;
+            var device = devices[e.Position - 1];
+            if (connectionVm.IsBusy) return;
+            if (connectionVm.ConnectedDevice?.Host == device.Host) return;
+
+            var saved = connectionVm.SavedRadios.FirstOrDefault(r => string.Equals(r.Host, device.Host, StringComparison.OrdinalIgnoreCase) && r.Port == device.Port);
+            connectionVm.SelectedDevice = device;
+            connectionVm.Host = device.Host;
+            connectionVm.Pin = saved?.Pin ?? connectionVm.Pin;
+            hostInput.Text = connectionVm.Host;
+            pinInput.Text = connectionVm.Pin;
+            await connectionVm.ConnectAsync();
+            RunOnUiThread(() => { refreshDevices(selectFirst: true); syncFromViewModels(); });
+            await nowPlayingVm.RefreshAsync();
+            RunOnUiThread(syncFromViewModels);
+        };
+
+        reconnectButton.Click += async (_, _) =>
+        {
+            connectionVm.Host = hostInput.Text ?? "";
+            connectionVm.Pin = pinInput.Text ?? "";
+            await connectionVm.ReconnectAsync();
+            RunOnUiThread(() => { refreshDevices(selectFirst: true); syncFromViewModels(); });
+            await nowPlayingVm.RefreshAsync();
+            RunOnUiThread(syncFromViewModels);
+        };
+
+        refreshButton.Click += async (_, _) => { await nowPlayingVm.RefreshAsync(); RunOnUiThread(syncFromViewModels); };
+        browseButton.Click += (_, _) => openBrowse();
+        menuButton.Click += (_, _) => showMenu();
+        addRadioButton.Click += (_, _) =>
+        {
+            connectionVm.ToggleAddRadio();
+            RunOnUiThread(syncFromViewModels);
+        };
+        playPauseButton.Click += async (_, _) => { await nowPlayingVm.PlayPauseAsync(); RunOnUiThread(syncFromViewModels); };
+        stopButton.Click += async (_, _) => { await nowPlayingVm.StopAsync(); RunOnUiThread(syncFromViewModels); };
+        nextButton.Click += async (_, _) => { await nowPlayingVm.NextAsync(); RunOnUiThread(syncFromViewModels); };
+        prevButton.Click += async (_, _) => { await nowPlayingVm.PreviousAsync(); RunOnUiThread(syncFromViewModels); };
+        volumeDownButton.Click += async (_, _) => { await nowPlayingVm.VolumeDownAsync(); RunOnUiThread(syncFromViewModels); };
+        volumeUpButton.Click += async (_, _) => { await nowPlayingVm.VolumeUpAsync(); RunOnUiThread(syncFromViewModels); };
+
+        volumeBar.StopTrackingTouch += async (_, e) =>
+        {
+            await nowPlayingVm.SetVolumeAsync(e.SeekBar?.Progress ?? 0);
+        };
+
+        seekBar.StartTrackingTouch += (_, _) => { scrubbing = true; nowPlayingVm.BeginScrub(); };
+        seekBar.StopTrackingTouch += async (_, e) =>
+        {
+            scrubbing = false;
+            if (e.SeekBar is null) return;
+            await nowPlayingVm.EndScrubAsync(e.SeekBar.Progress);
+            RunOnUiThread(syncFromViewModels);
+        };
+
+        connectionHandler = (_, _) => RunOnUiThread(syncFromViewModels);
+        nowPlayingHandler = (_, _) => RunOnUiThread(syncFromViewModels);
+        connectionVm.PropertyChanged += connectionHandler;
+        nowPlayingVm.PropertyChanged += nowPlayingHandler;
+    }
+
+    void refreshDevices(bool selectFirst = true)
+    {
+        suppressSelection = true;
+        try
+        {
+            devices.Clear();
+            devices.AddRange(connectionVm.Devices);
+            devicesAdapter?.Clear();
+            devicesAdapter?.Add("Manual IP");
+            foreach (var d in devices)
+                devicesAdapter?.Add($"{d.Name} ({d.Host})");
+            devicesAdapter?.NotifyDataSetChanged();
+            if (selectFirst && devices.Count > 0)
+                devicesSpinner.SetSelection(1);
+            else
+                devicesSpinner.SetSelection(0);
+        }
+        finally
+        {
+            suppressSelection = false;
+        }
+    }
+
+    async Task startupAsync()
+    {
+        await connectionVm.LoadSavedAsync();
+        RunOnUiThread(() =>
+        {
+            refreshDevices(selectFirst: connectionVm.SavedRadios.Count > 0);
+            hostInput.Text = connectionVm.Host;
+            pinInput.Text = connectionVm.Pin;
+            syncFromViewModels();
+        });
+        await tryAutoConnectAsync();
+    }
+
+    async Task tryAutoConnectAsync()
+    {
+        if (autoConnectAttempted) return;
+        autoConnectAttempted = true;
+
+        // If a radio was already added/saved, connect to it directly.
+        if (connectionVm.SavedRadios.Count > 0)
+        {
+            var saved = connectionVm.SavedRadios[0];
+            connectionVm.SelectedDevice = connectionVm.Devices.FirstOrDefault();
+            connectionVm.Host = saved.Host;
+            connectionVm.Pin = saved.Pin;
+            RunOnUiThread(() =>
+            {
+                hostInput.Text = saved.Host;
+                pinInput.Text = saved.Pin;
+            });
+            await connectionVm.ConnectAsync();
+            RunOnUiThread(syncFromViewModels);
+            await nowPlayingVm.RefreshAsync();
+            RunOnUiThread(syncFromViewModels);
+            return;
+        }
+
+        // No saved radios: show add panel and try discovery as a convenience.
+        RunOnUiThread(() => { connectionVm.ShowAddRadio(); syncFromViewModels(); });
+        await connectionVm.DiscoverAsync();
+        RunOnUiThread(() => refreshDevices(selectFirst: true));
+    }
+
+    void showMenu()
+    {
+        var menu = new PopupMenu(this, menuButton);
+        menu.Inflate(Resource.Menu.main_menu);
+        menu.MenuItemClick += (_, args) =>
+        {
+            var mode = args.Item?.ItemId switch
+            {
+                Resource.Id.menu_internet_radio => BrowseActivity.ModeInternetRadio,
+                Resource.Id.menu_dlna => BrowseActivity.ModeDlna,
+                Resource.Id.menu_usb => BrowseActivity.ModeUsb,
+                _ => null
+            };
+            if (mode is not null) openBrowse(mode);
+        };
+        menu.Show();
+    }
+
+    void openBrowse(string? mode = null)
+    {
+        var intent = new Intent(this, typeof(BrowseActivity));
+        if (!string.IsNullOrWhiteSpace(mode))
+            intent.PutExtra(BrowseActivity.ExtraOpenMode, mode);
+        StartActivity(intent);
+    }
+
+    void syncFromViewModels()
+    {
+        statusText.Text = connectionVm.Status;
+        radioImage.Visibility = connectionVm.HasConnectedDevice
+            ? global::Android.Views.ViewStates.Visible
+            : global::Android.Views.ViewStates.Gone;
+        if (addRadioPanel is not null)
+            addRadioPanel.Visibility = connectionVm.IsAddRadioVisible
+                ? global::Android.Views.ViewStates.Visible
+                : global::Android.Views.ViewStates.Gone;
+
+        modeText.Text = string.IsNullOrWhiteSpace(nowPlayingVm.ModeLabel) ? "Mode: -" : $"Mode: {nowPlayingVm.ModeLabel}";
+        trackText.Text = string.IsNullOrWhiteSpace(nowPlayingVm.StationOrTrack) ? "(no track)" : nowPlayingVm.StationOrTrack;
+        subtitleText.Text = nowPlayingVm.Subtitle;
+        playStatusText.Text = string.IsNullOrWhiteSpace(nowPlayingVm.Error)
+            ? nowPlayingVm.StatusText
+            : $"{nowPlayingVm.StatusText} | {nowPlayingVm.Error}";
+
+        durationText.Text = nowPlayingVm.DurationText;
+        if (!scrubbing)
+        {
+            positionText.Text = nowPlayingVm.PositionText;
+            seekBar.Max = Math.Max(1, (int)nowPlayingVm.DurationMs);
+            seekBar.Progress = Math.Min(seekBar.Max, (int)nowPlayingVm.PositionMs);
+        }
+
+        seekBar.Enabled = nowPlayingVm.CanSeek;
+        playPauseButton.Text = nowPlayingVm.PlayPauseText;
+        volumeBar.Progress = nowPlayingVm.Volume;
+        volumeText.Text = nowPlayingVm.VolumeText;
+    }
+}

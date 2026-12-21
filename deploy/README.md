@@ -7,8 +7,32 @@
 - Min SDK: 23 (Android 6.0)
 - Target SDK: 36
 - Signed with the standard Android debug certificate (`CN=Android Debug`) so it can be sideloaded with `adb`.
-- Size: 11,126,199 bytes
-- SHA-256: `12DC874E820571E1160E1470B2CFD19E379D7B17C97C53D152EAF52D28C15135`
+- Size: 22,159,854 bytes
+- SHA-256: `F485524BAFD5AF31CC14CDBD13CDE9C77FBFD197894249BCA19422EB8BCC8FE8`
+- Universal APK with `armeabi-v7a`, `arm64-v8a`, `x86`, and `x86_64` native libraries, so it installs on 32-bit and 64-bit Android 6+ devices.
+
+## Features in this build
+
+- Connect/reconnect to Roberts Stream 93i over FSAPI (LAN), remembers last radio, auto-connect on startup.
+- Power on/off control with standby state (home radio row and player header; green/red status dot).
+- Internet Radio browse/play/presets.
+- USB/Media Player browse/play, file details, seek for seekable tracks.
+- DLNA/shared media browse/play via radio Media Player navigation, including a dedicated no-servers empty screen with retry.
+- FM mode with scan/next/previous controls.
+- Volume/mute, now-playing metadata/artwork, and stream info when exposed by firmware.
+- Mode-aware transport handling for 93i quirks (IR stop-idle resume, MP stop-as-pause, FM no pause/stop).
+
+## Diagnostics
+
+The app writes minimal diagnostics to logcat under tag `RobertsRadio`: activity lifecycle
+events and now-playing polling failures. Logging is logcat-only - it does not touch startup,
+dependency injection, or the filesystem.
+
+To capture logs with the device attached:
+
+```powershell
+adb logcat -v time -s RobertsRadio:I AndroidRuntime:E
+```
 
 ## Install
 
@@ -34,3 +58,4 @@ The phone and Roberts 93i must be on the same LAN. Default radio address/PIN are
 dotnet publish .\src\RobertsRadio.Android\RobertsRadio.Android.csproj -c Release -f net10.0-android -p:JavaSdkDirectory="C:\Program Files\Microsoft\jdk-21.0.13.102-hotspot" -v minimal
 Copy-Item -Force .\src\RobertsRadio.Android\bin\Release\net10.0-android\publish\com.bdaniel7.robertsradio-Signed.apk .\deploy\RobertsRadio-0.1.0.apk
 ```
+

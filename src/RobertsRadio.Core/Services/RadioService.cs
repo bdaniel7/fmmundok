@@ -62,6 +62,14 @@ public sealed class RadioService : IRadioService
         await client.SetAsync(FsApiNodes.Sys.Mode.CURRENT, value, ct).ConfigureAwait(false);
     }
 
+    public async Task<bool?> GetPowerAsync(CancellationToken ct = default)
+        => (await tryGetInt(FsApiNodes.Sys.POWER, ct).ConfigureAwait(false)) switch
+        {
+            1 => true,
+            0 => false,
+            _ => null
+        };
+
     public Task SetPowerAsync(bool on, CancellationToken ct = default)
         => client.SetAsync(FsApiNodes.Sys.POWER, on ? 1 : 0, ct);
 

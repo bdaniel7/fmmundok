@@ -32,6 +32,7 @@
             android:gravity="center_vertical">
 
             <TextView
+                android:id="@+id/browseOverlayHeaderText"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -78,6 +79,7 @@
             android:textSize="11sp" />
 
         <LinearLayout
+            android:id="@+id/browseOverlayActions"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
@@ -129,6 +131,54 @@
             android:textColor="@color/muted"
             android:textSize="12sp"
             android:visibility="gone" />
+
+        <!-- DLNA-Empty.svg: dedicated "no servers" state for the DLNA browser. -->
+        <LinearLayout
+            android:id="@+id/browseOverlayEmptyPanel"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="12dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:contentDescription="@string/no_dlna_servers"
+                android:src="@drawable/ic_dlna_empty" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:gravity="center"
+                android:text="@string/no_dlna_servers"
+                android:textColor="@color/text"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="center"
+                android:text="@string/no_dlna_servers_detail"
+                android:textColor="@color/muted"
+                android:textSize="13sp" />
+
+            <Button
+                android:id="@+id/browseOverlayEmptyRefreshButton"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:layout_marginTop="18dp"
+                android:background="@drawable/outline_button_background"
+                android:minWidth="116dp"
+                android:text="@string/refresh"
+                android:textColor="@color/text"
+                android:textSize="14sp" />
+        </LinearLayout>
 
         <ListView
             android:id="@+id/browseOverlayListView"

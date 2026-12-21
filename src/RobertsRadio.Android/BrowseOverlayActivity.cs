@@ -27,13 +27,17 @@ public class BrowseOverlayActivity : Activity
 
   View         dimArea          = null!;
   Button       closeButton      = null!;
+  TextView     headerText       = null!;
   TextView     titleText        = null!;
   TextView     breadcrumbText   = null!;
   TextView     statusText       = null!;
+  View         actionsRow       = null!;
   Button       backButton       = null!;
   Button       refreshButton    = null!;
   Button       moreButton       = null!;
   TextView     emptyText        = null!;
+  View         emptyPanel       = null!;
+  Button       emptyRefreshButton = null!;
   ListView     listView         = null!;
 
   ArrayAdapter<string>          adapter = null!;
@@ -44,6 +48,7 @@ public class BrowseOverlayActivity : Activity
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
+        Diag.I("BrowseOverlayActivity.OnCreate");
         SetContentView(Resource.Layout.activity_browse_overlay);
 
         browseVm = AppServices.Get<BrowseViewModel>();
@@ -78,13 +83,17 @@ public class BrowseOverlayActivity : Activity
     {
         dimArea = FindViewById<View>(Resource.Id.browseDimArea)!;
         closeButton = FindViewById<Button>(Resource.Id.browseCloseButton)!;
+        headerText = FindViewById<TextView>(Resource.Id.browseOverlayHeaderText)!;
         titleText = FindViewById<TextView>(Resource.Id.browseOverlayTitleText)!;
         breadcrumbText = FindViewById<TextView>(Resource.Id.browseOverlayBreadcrumbText)!;
         statusText = FindViewById<TextView>(Resource.Id.browseOverlayStatusText)!;
+        actionsRow = FindViewById(Resource.Id.browseOverlayActions)!;
         backButton = FindViewById<Button>(Resource.Id.browseOverlayBackButton)!;
         refreshButton = FindViewById<Button>(Resource.Id.browseOverlayRefreshButton)!;
         moreButton = FindViewById<Button>(Resource.Id.browseOverlayMoreButton)!;
         emptyText = FindViewById<TextView>(Resource.Id.browseOverlayEmptyText)!;
+        emptyPanel = FindViewById(Resource.Id.browseOverlayEmptyPanel)!;
+        emptyRefreshButton = FindViewById<Button>(Resource.Id.browseOverlayEmptyRefreshButton)!;
         listView = FindViewById<ListView>(Resource.Id.browseOverlayListView)!;
 
         adapter = new ArrayAdapter<string>(this, Resource.Layout.spinner_item, new List<string>());
@@ -98,6 +107,13 @@ public class BrowseOverlayActivity : Activity
         backButton.Click += async (_, _) => await browseVm.BackAsync();
         refreshButton.Click += async (_, _) => await browseVm.RefreshAsync();
         moreButton.Click += async (_, _) => await browseVm.LoadMoreAsync();
+        emptyRefreshButton.Click += async (_, _) =>
+        {
+            // Re-run DLNA discovery from the Music Player root; Refresh would only
+            // reload the current (empty) container.
+            await browseVm.OpenDlnaAsync();
+            RunOnUiThread(update);
+        };
 
         listView.ItemClick += async (_, e) =>
         {
@@ -175,6 +191,15 @@ public class BrowseOverlayActivity : Activity
         }
         adapter.NotifyDataSetChanged();
 
+        headerText.Text = browseVm.IsPresetsView
+            ? GetString(Resource.String.presets)
+            : mode switch
+            {
+                ModeDlna => GetString(Resource.String.menu_dlna),
+                ModeUsb => GetString(Resource.String.menu_usb),
+                ModeInternetRadio => GetString(Resource.String.menu_internet_radio),
+                _ => GetString(Resource.String.browse_files)
+            };
         titleText.Text = browseVm.IsPresetsView
             ? GetString(Resource.String.presets)
             : mode == ModeDlna
@@ -183,9 +208,20 @@ public class BrowseOverlayActivity : Activity
         breadcrumbText.Text = browseVm.IsPresetsView ? browseVm.Breadcrumb + " / Presets" : browseVm.Breadcrumb;
         statusText.Text = string.IsNullOrWhiteSpace(browseVm.Error) ? browseVm.StatusText : browseVm.Error;
 
-        emptyText.Visibility = rows.Count == 0 ? ViewStates.Visible : ViewStates.Gone;
+        // DLNA-Empty.svg: when the DLNA browser has no servers, replace the list with
+        // the dedicated empty state (icon + message + centered Refresh button).
+        var isDlnaEmpty = mode == ModeDlna && !browseVm.IsPresetsView && rows.Count == 0;
+        emptyPanel.Visibility = isDlnaEmpty ? ViewStates.Visible : ViewStates.Gone;
+        emptyText.Visibility = !isDlnaEmpty && rows.Count == 0 ? ViewStates.Visible : ViewStates.Gone;
         listView.Visibility = rows.Count == 0 ? ViewStates.Gone : ViewStates.Visible;
+        actionsRow.Visibility = isDlnaEmpty ? ViewStates.Gone : ViewStates.Visible;
+        breadcrumbText.Visibility = isDlnaEmpty ? ViewStates.Gone : ViewStates.Visible;
+        statusText.Visibility = isDlnaEmpty && string.IsNullOrWhiteSpace(browseVm.Error) ? ViewStates.Gone : ViewStates.Visible;
+        emptyRefreshButton.Enabled = !browseVm.IsBusy;
+
         backButton.Enabled = browseVm.CanGoBack && !browseVm.IsPresetsView;
         moreButton.Enabled = browseVm.CanLoadMore && !browseVm.IsPresetsView;
     }
 }
+
+

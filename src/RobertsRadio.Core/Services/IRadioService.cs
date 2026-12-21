@@ -7,6 +7,7 @@ public interface IRadioService
     Task<IReadOnlyList<RadioMode>> GetModesAsync(CancellationToken ct = default);
     Task<RadioMode?> GetCurrentModeAsync(CancellationToken ct = default);
     Task SetModeAsync(string modeIdOrKey, CancellationToken ct = default);
+    Task<bool?> GetPowerAsync(CancellationToken ct = default);
     Task SetPowerAsync(bool on, CancellationToken ct = default);
 
     Task<NowPlaying> GetNowPlayingAsync(CancellationToken ct = default);

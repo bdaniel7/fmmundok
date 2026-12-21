@@ -19,6 +19,9 @@
     <string name="menu_dlna">DLNA Player</string>
     <string name="menu_usb">USB Player</string>
     <string name="menu_fm">FM Radio</string>
+    <string name="power_on">Power on</string>
+    <string name="power_off">Power off</string>
+    <string name="radio_standby">Radio is in standby</string>
     <string name="radio_picture">Radio picture</string>
     <string name="add_radio">Add Radio</string>
     <string name="back">Back</string>
@@ -54,6 +57,7 @@
     <string name="connecting_note">This may take a few seconds</string>
     <string name="available_servers">Available DLNA / UPnP servers</string>
     <string name="no_dlna_servers">No DLNA servers found</string>
+    <string name="no_dlna_servers_detail">Make sure your NAS or media server is\non the same Wi-Fi network.</string>
     <string name="usb_files">USB files and folders</string>
     <string name="no_usb_files">No USB files found</string>
     <string name="saved_stations">saved stations</string>
@@ -79,3 +83,5 @@
     <string name="choose_file">Choose a file to play</string>
     <string name="close_browse">Close browser</string>
 </resources>
+
+

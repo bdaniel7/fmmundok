@@ -47,6 +47,9 @@ public class MainActivity : Activity
   Button   volumeDownButton = null!;
   Button   volumeUpButton = null!;
   Button   refreshButton  = null!;
+  global::Android.Views.View homePowerButton = null!;
+  global::Android.Views.View homePowerDot = null!;
+  TextView homePowerText = null!;
   Button   browseButton   = null!;
   ImageButton menuButton  = null!;
   ImageView   radioImage  = null!;
@@ -62,6 +65,7 @@ public class MainActivity : Activity
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
+        Diag.I("MainActivity.OnCreate");
         SetContentView(Resource.Layout.activity_main);
 
         connectionVm = AppServices.Get<ConnectionViewModel>();
@@ -76,17 +80,20 @@ public class MainActivity : Activity
     protected override void OnResume()
     {
         base.OnResume();
+        Diag.I("MainActivity.OnResume");
         nowPlayingVm.StartPolling();
     }
 
     protected override void OnPause()
     {
+        Diag.I("MainActivity.OnPause");
         nowPlayingVm.StopPolling();
         base.OnPause();
     }
 
     protected override void OnDestroy()
     {
+        Diag.I("MainActivity.OnDestroy");
         if (connectionHandler is not null)
             connectionVm.PropertyChanged -= connectionHandler;
         if (nowPlayingHandler is not null)
@@ -120,6 +127,9 @@ public class MainActivity : Activity
         volumeDownButton = FindViewById<Button>(Resource.Id.volumeDownButton)!;
         volumeUpButton = FindViewById<Button>(Resource.Id.volumeUpButton)!;
         refreshButton = FindViewById<Button>(Resource.Id.refreshButton)!;
+        homePowerButton = FindViewById(Resource.Id.homePowerButton)!;
+        homePowerDot = FindViewById(Resource.Id.homePowerDot)!;
+        homePowerText = FindViewById<TextView>(Resource.Id.homePowerText)!;
         browseButton = FindViewById<Button>(Resource.Id.browseButton)!;
         menuButton = FindViewById<ImageButton>(Resource.Id.menuButton)!;
         radioImage = FindViewById<ImageView>(Resource.Id.radioImage)!;
@@ -198,6 +208,7 @@ public class MainActivity : Activity
         };
 
         refreshButton.Click += async (_, _) => { await nowPlayingVm.RefreshAsync(); RunOnUiThread(syncFromViewModels); };
+        homePowerButton.Click += async (_, _) => { await nowPlayingVm.TogglePowerAsync(); RunOnUiThread(syncFromViewModels); };
         browseButton.Click += (_, _) => openPlayer();
         menuButton.Click += (_, _) => showMenu();
         addRadioButton.Click += (_, _) =>
@@ -343,7 +354,7 @@ public class MainActivity : Activity
             savedRadioNameText.Text = display.Name;
             savedRadioHostText.Text = display.Host;
         }
-        savedRadioStatusText.Text = connectionVm.HasConnectedDevice ? GetString(Resource.String.connected) : connectionVm.Status;
+        savedRadioStatusText.Text = connectionVm.HasConnectedDevice ? GetString(nowPlayingVm.IsPoweredOn ? Resource.String.connected : Resource.String.radio_standby) : connectionVm.Status;
 
         statusText.Text = connectionVm.Status;
         if (addRadioPanel is not null)
@@ -370,5 +381,10 @@ public class MainActivity : Activity
         playPauseButton.Text = nowPlayingVm.PlayPauseText;
         volumeBar.Progress = nowPlayingVm.Volume;
         volumeText.Text = nowPlayingVm.VolumeText;
+        homePowerDot.SetBackgroundResource(nowPlayingVm.IsPoweredOn ? Resource.Drawable.power_dot_on : Resource.Drawable.power_dot_off);
+        homePowerText.Text = GetString(nowPlayingVm.IsPoweredOn ? Resource.String.power_off : Resource.String.power_on);
     }
 }
+
+
+

@@ -54,6 +54,7 @@ public class FilePlayerActivity : Activity
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
+        Diag.I("FilePlayerActivity.OnCreate");
         SetContentView(Resource.Layout.activity_file_player);
 
         nowPlayingVm = AppServices.Get<NowPlayingViewModel>();
@@ -262,3 +263,5 @@ public class FilePlayerActivity : Activity
             : Resource.Drawable.ic_volume);
     }
 }
+
+

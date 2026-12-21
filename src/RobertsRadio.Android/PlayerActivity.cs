@@ -54,6 +54,9 @@ public class PlayerActivity : Activity
   TextView playerPositionText = null!;
   TextView playerDurationText = null!;
   TextView playerStatusText = null!;
+  global::Android.Views.View playerPowerButton = null!;
+  global::Android.Views.View playerPowerDot = null!;
+  TextView playerPowerText = null!;
 
   View playerListPanel = null!;
   TextView playerListTitleText = null!;
@@ -83,6 +86,7 @@ public class PlayerActivity : Activity
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
+        Diag.I("PlayerActivity.OnCreate");
         SetContentView(Resource.Layout.activity_player);
 
         connectionVm = AppServices.Get<ConnectionViewModel>();
@@ -153,6 +157,9 @@ public class PlayerActivity : Activity
         playerPositionText = FindViewById<TextView>(Resource.Id.playerPositionText)!;
         playerDurationText = FindViewById<TextView>(Resource.Id.playerDurationText)!;
         playerStatusText = FindViewById<TextView>(Resource.Id.playerStatusText)!;
+        playerPowerButton = FindViewById(Resource.Id.playerPowerButton)!;
+        playerPowerDot = FindViewById(Resource.Id.playerPowerDot)!;
+        playerPowerText = FindViewById<TextView>(Resource.Id.playerPowerText)!;
         playerListPanel = FindViewById(Resource.Id.playerListPanel)!;
         playerListTitleText = FindViewById<TextView>(Resource.Id.playerListTitleText)!;
         playerListBreadcrumbText = FindViewById<TextView>(Resource.Id.playerListBreadcrumbText)!;
@@ -198,6 +205,11 @@ public class PlayerActivity : Activity
         playerNextButton.Click += async (_, _) =>
         {
             await nowPlayingVm.NextAsync();
+            RunOnUiThread(update);
+        };
+        playerPowerButton.Click += async (_, _) =>
+        {
+            await nowPlayingVm.TogglePowerAsync();
             RunOnUiThread(update);
         };
 
@@ -454,6 +466,8 @@ public class PlayerActivity : Activity
         }
         playerSeekBar.Enabled = nowPlayingVm.CanSeek;
 
+        playerPowerDot.SetBackgroundResource(nowPlayingVm.IsPoweredOn ? Resource.Drawable.power_dot_on : Resource.Drawable.power_dot_off);
+        playerPowerText.Text = GetString(nowPlayingVm.IsPoweredOn ? Resource.String.power_off : Resource.String.power_on);
         playerStatusText.Text = string.IsNullOrWhiteSpace(nowPlayingVm.Error)
             ? nowPlayingVm.StatusText
             : $"{nowPlayingVm.StatusText} | {nowPlayingVm.Error}";
@@ -530,3 +544,7 @@ public class PlayerActivity : Activity
     }
 
 }
+
+
+
+

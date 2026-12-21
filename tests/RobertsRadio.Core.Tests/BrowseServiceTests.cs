@@ -171,6 +171,7 @@ public class BrowseServiceTests
             return Task.CompletedTask;
         }
 
+        public Task<bool?> GetPowerAsync(CancellationToken ct = default) => Task.FromResult<bool?>(true);
         public Task SetPowerAsync(bool on, CancellationToken ct = default) => Task.CompletedTask;
         public Task<NowPlaying> GetNowPlayingAsync(CancellationToken ct = default)
             => Task.FromResult(new NowPlaying("MP", 2, "track.mp3", null, null, null, null, null, null, 509));
@@ -229,3 +230,4 @@ public class BrowseServiceTests
         static NavPage page() => new(Array.Empty<NavItem>(), "FS_OK", "", 0, true);
     }
 }
+

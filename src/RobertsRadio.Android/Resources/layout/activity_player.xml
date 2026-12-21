@@ -45,10 +45,39 @@
                 android:textSize="11sp" />
         </LinearLayout>
 
+        <LinearLayout
+            android:id="@+id/playerPowerButton"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:background="@drawable/transport_background"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="10dp"
+            android:paddingEnd="12dp">
+
+            <View
+                android:id="@+id/playerPowerDot"
+                android:layout_width="10dp"
+                android:layout_height="10dp"
+                android:background="@drawable/power_dot_on" />
+
+            <TextView
+                android:id="@+id/playerPowerText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="@string/power_off"
+                android:textColor="@color/text"
+                android:textSize="12sp" />
+        </LinearLayout>
+
         <ImageButton
             android:id="@+id/listButton"
             android:layout_width="36dp"
             android:layout_height="36dp"
+            android:layout_marginStart="4dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/presets"
             android:src="@drawable/ic_list" />
@@ -385,6 +414,8 @@
                     android:gravity="center"
                     android:textColor="@color/muted"
                     android:textSize="12sp" />
+
+
             </LinearLayout>
 
             <!-- List (Presets / DLNA / folder browse) -->
@@ -513,3 +544,7 @@
             android:textSize="11sp" />
     </LinearLayout>
 </LinearLayout>
+
+
+
+

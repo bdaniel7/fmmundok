@@ -128,6 +128,8 @@ public static class FsApiNodes
 
     /// <summary>
     /// netRemote.play.status values. The 93i reports 2 while actively playing USB/DLNA files.
+    /// Internet Radio reports 6 after Stop; in that state control=1 (Play) does not resume,
+    /// but control=0 (Stop) toggles playback back on.
     /// </summary>
     public static class PlayStatusValue
     {
@@ -135,5 +137,7 @@ public static class FsApiNodes
         public const int LOADING = 1;
         public const int PLAYING = 2;
         public const int PAUSED = 3;
+        public const int IDLE = 6; // observed on 93i Internet Radio after Stop
     }
 }
+

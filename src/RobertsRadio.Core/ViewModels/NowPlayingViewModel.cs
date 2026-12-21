@@ -35,6 +35,8 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
     [ObservableProperty] int     volume;
     [ObservableProperty] string  volumeText = "Volume: 0";
     [ObservableProperty] bool    isMuted;
+    [ObservableProperty] bool    isPoweredOn = true;
+    [ObservableProperty] string  powerText = "Radio on";
     [ObservableProperty] string? error;
     [ObservableProperty] bool    isPlaying;
     [ObservableProperty] string  playPauseText = "Play";
@@ -91,13 +93,25 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
         {
             Title = "Not connected";
             StatusText = "Connect to a radio first.";
-            Error = null;
             return;
         }
 
         try
         {
             Error = null;
+            var power = await radio.GetPowerAsync();
+            if (power == false)
+            {
+                IsPoweredOn = false;
+                PowerText = "Radio off";
+                StatusText = "Standby";
+                IsPlaying = false;
+                PlayPauseText = "Play";
+                StationOrTrack = "(standby)";
+                return;
+            }
+            IsPoweredOn = true;
+            PowerText = "Radio on";
             var now = await radio.GetNowPlayingAsync();
             var volume = await radio.GetVolumeAsync();
             // Mode rarely changes; poll it occasionally and refresh on every source switch instead.
@@ -106,6 +120,7 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
+            Diagnostics.Log("Now-playing failed: " + ex);
             Error = ex.Message;
             StatusText = $"Error: {ex.Message}";
         }
@@ -122,44 +137,51 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
         Title = StationOrTrack;
         Artist = "";
         Album = "";
-        ExtraText = "";
         Subtitle = "";
+        ExtraText = "";
         ArtworkUri = "";
         StreamUrl = null;
         Bitrate = null;
         Format = null;
         DurationMs = 0;
         PositionMs = 0;
-        PositionText = "0:00";
         DurationText = "0:00";
+        PositionText = "0:00";
         CanSeek = false;
-        StatusText = "Loading file...";
         Error = null;
+        StatusText = "Loading...";
     }
 
     public void BeginScrub() => isScrubbing = true;
 
+    public void ScrubTo(double positionMs)
+    {
+        PositionMs = Math.Clamp(positionMs, 0, DurationMs);
+        PositionText = formatTime(TimeSpan.FromMilliseconds(PositionMs));
+    }
+
     public async Task EndScrubAsync(double positionMs)
     {
-        isScrubbing = false;
-        if (connection.Client is null) return;
+        ScrubTo(positionMs);
         try
         {
-            await radio.SeekAsync(TimeSpan.FromMilliseconds(positionMs));
-            PositionMs = positionMs;
-            PositionText = formatTime(TimeSpan.FromMilliseconds(positionMs));
+            await radio.SeekAsync(TimeSpan.FromMilliseconds(PositionMs));
         }
         catch (Exception ex)
         {
             Error = ex.Message;
         }
+        finally
+        {
+            isScrubbing = false;
+        }
     }
 
-    [RelayCommand] public Task PlayAsync()
+    [RelayCommand] public Task PlayAsync() => safeAsync(async () =>
     {
         stoppedViaStop = false;
-        return safeAsync(() => radio.PlayAsync());
-    }
+        await sendPlayAsync();
+    });
 
     [RelayCommand] public Task PauseAsync()
     {
@@ -199,13 +221,51 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
         if (canPause && (status is FsApiNodes.PlayStatusValue.PLAYING or FsApiNodes.PlayStatusValue.LOADING))
             await radio.PauseAsync();
         else
-            await radio.PlayAsync();
+            await sendPlayAsync(status);
     });
+
+    async Task sendPlayAsync(int? knownStatus = null)
+    {
+        var status = knownStatus ?? await radio.GetPlayStatusAsync();
+        // 93i Internet Radio: after Stop the radio reports status 6 ("idle") and
+        // play.control=1 does not resume. Sending play.control=0 (Stop) in this
+        // stopped-idle state starts playback again.
+        if (status == FsApiNodes.PlayStatusValue.IDLE)
+        {
+            await radio.StopAsync();
+            return;
+        }
+
+        await radio.PlayAsync();
+    }
     [RelayCommand] public Task NextAsync() => safeAsync(() => radio.NextAsync());
     [RelayCommand] public Task PreviousAsync() => safeAsync(() => radio.PreviousAsync());
     [RelayCommand] public Task VolumeUpAsync() => safeAsync(async () => { Volume = Math.Min(FsApiNodes.Sys.Audio.VOLUME_MAX, Volume + 1); await radio.SetVolumeAsync(Volume); });
     [RelayCommand] public Task VolumeDownAsync() => safeAsync(async () => { Volume = Math.Max(FsApiNodes.Sys.Audio.VOLUME_MIN, Volume - 1); await radio.SetVolumeAsync(Volume); });
     [RelayCommand] public Task ToggleMuteAsync() => safeAsync(async () => { IsMuted = !IsMuted; await radio.SetMuteAsync(IsMuted); });
+
+    [RelayCommand]
+    public Task TogglePowerAsync() => safeAsync(async () =>
+    {
+        var current = IsPoweredOn;
+        try
+        {
+            var real = await radio.GetPowerAsync();
+            if (real is not null) current = real.Value;
+        }
+        catch { /* best-effort: use cached state */ }
+
+        await radio.SetPowerAsync(!current);
+        IsPoweredOn = !current;
+        PowerText = IsPoweredOn ? "Radio on" : "Radio off";
+        StatusText = IsPoweredOn ? "Starting..." : "Standby";
+        if (!IsPoweredOn)
+        {
+            IsPlaying = false;
+            PlayPauseText = "Play";
+            StationOrTrack = "(standby)";
+        }
+    });
 
     public async Task SetVolumeAsync(int value)
     {
@@ -225,6 +285,10 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
             }
         }
         catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            Diagnostics.Log("Polling loop stopped: " + ex);
+        }
     }
 
     TimeSpan pollDelay()
@@ -244,14 +308,13 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
         StationOrTrack = now.Name ?? "(no track)";
         Artist = now.Artist ?? "";
         Album = now.Album ?? "";
-        ExtraText = now.Text ?? "";
-        var parts = new[] { Artist, Album, ExtraText }.Where(s => !string.IsNullOrWhiteSpace(s)).ToArray();
-        Subtitle = parts.Length > 0 ? string.Join(" • ", parts) : "";
-        Title = StationOrTrack;
         ArtworkUri = now.GraphicUri ?? "";
         StreamUrl = now.StreamUrl;
         Bitrate = now.Bitrate;
         Format = now.Format;
+        Subtitle = string.Join(" • ", new[] { now.Artist, now.Album, now.Text }.Where(s => !string.IsNullOrWhiteSpace(s)).Distinct());
+        ExtraText = now.Text ?? "";
+        Title = StationOrTrack;
 
         DurationMs = now.Duration?.TotalMilliseconds ?? 0;
         if (!isScrubbing)
@@ -270,7 +333,7 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
         {
             FsApiNodes.PlayStatusValue.LOADING or FsApiNodes.PlayStatusValue.PLAYING => "Playing",
             FsApiNodes.PlayStatusValue.PAUSED => stoppedViaStop ? "Stopped" : "Paused",
-            FsApiNodes.PlayStatusValue.STOPPED => "Stopped",
+            FsApiNodes.PlayStatusValue.STOPPED or FsApiNodes.PlayStatusValue.IDLE => "Stopped",
             _ => $"Status {now.Status}"
         };
     }
@@ -282,20 +345,19 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
         {
             Error = null;
             await action();
-            await RefreshAsync();
         }
         catch (Exception ex)
         {
+            Diagnostics.Log("Now-playing failed: " + ex);
             Error = ex.Message;
             StatusText = $"Error: {ex.Message}";
         }
     }
 
     static string formatTime(TimeSpan ts)
-    {
-        if (ts.TotalHours >= 1) return ts.ToString(@"h\:mm\:ss");
-        return ts.ToString(@"m\:ss");
-    }
+        => ts.TotalHours >= 1 ? ts.ToString(@"h\:mm\:ss") : ts.ToString(@"m\:ss");
 
     public void Dispose() => StopPolling();
 }
+
+

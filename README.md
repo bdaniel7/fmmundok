@@ -27,7 +27,7 @@ Android remote-control app for the **Roberts Stream 93i**, built with C# and **.
 
 ### Known 93i / FSAPI notes
 
-- Radio used for verification: Roberts Stream 93i "Roberto" (`10.0.0.36`, PIN `1234`).
+- Radio used for verification: Roberts Stream 93i, firmware version ir-mmi-FS2026-0500-0041-RD93i_V2.10.13c.EX67611-V1.29.
 - `LIST_GET_NEXT` start parameter is the last item key (exclusive). End-of-list can appear as `FS_FAIL`/empty next page.
 - Nav folders use `nav.action.navigate`; playable items use `nav.action.selectItem`. Nav must be activated (`nav.state=1`) for browsing.
 - Seek/position/duration are handled as milliseconds.

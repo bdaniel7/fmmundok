@@ -20,6 +20,7 @@ public class BrowseOverlayActivity : Activity
   public const string ModeUsb = "usb";
   public const string ModeDlna = "dlna";
   public const string ModeInternetRadio = "ir";
+  public const string ModeFm = "fm";
   public const string ModePresets = "presets";
 
   BrowseViewModel browseVm      = null!;
@@ -111,7 +112,10 @@ public class BrowseOverlayActivity : Activity
         {
             // Re-run DLNA discovery from the Music Player root; Refresh would only
             // reload the current (empty) container.
-            await browseVm.OpenDlnaAsync();
+            if (mode == ModeDlna)
+                await browseVm.OpenDlnaAsync();
+            else
+                await browseVm.RefreshAsync();
             RunOnUiThread(update);
         };
 
@@ -132,7 +136,7 @@ public class BrowseOverlayActivity : Activity
             await browseVm.SelectAsync(item);
 
             if (item.IsContainer || browseVm.Error is not null) return;
-            if (mode is ModeInternetRadio or ModePresets)
+            if (mode is ModeInternetRadio or ModePresets or ModeFm)
             {
                 Finish();
                 return;
@@ -166,6 +170,9 @@ public class BrowseOverlayActivity : Activity
             case ModeDlna:
                 await browseVm.OpenDlnaAsync();
                 break;
+            case ModeFm:
+                await browseVm.OpenFmAsync();
+                break;
             case ModePresets:
                 await browseVm.OpenInternetRadioAsync();
                 await browseVm.ShowPresetsAsync();
@@ -192,16 +199,17 @@ public class BrowseOverlayActivity : Activity
         adapter.NotifyDataSetChanged();
 
         headerText.Text = browseVm.IsPresetsView
-            ? GetString(Resource.String.presets)
+            ? (mode == ModeFm ? GetString(Resource.String.fm_presets) : GetString(Resource.String.presets))
             : mode switch
             {
                 ModeDlna => GetString(Resource.String.menu_dlna),
                 ModeUsb => GetString(Resource.String.menu_usb),
                 ModeInternetRadio => GetString(Resource.String.menu_internet_radio),
+                ModeFm => GetString(Resource.String.menu_fm),
                 _ => GetString(Resource.String.browse_files)
             };
         titleText.Text = browseVm.IsPresetsView
-            ? GetString(Resource.String.presets)
+            ? (mode == ModeFm ? GetString(Resource.String.fm_presets) : GetString(Resource.String.presets))
             : mode == ModeDlna
                 ? GetString(Resource.String.available_servers)
                 : GetString(Resource.String.usb_files);
@@ -213,6 +221,13 @@ public class BrowseOverlayActivity : Activity
         var isDlnaEmpty = mode == ModeDlna && !browseVm.IsPresetsView && rows.Count == 0;
         emptyPanel.Visibility = isDlnaEmpty ? ViewStates.Visible : ViewStates.Gone;
         emptyText.Visibility = !isDlnaEmpty && rows.Count == 0 ? ViewStates.Visible : ViewStates.Gone;
+        emptyText.Text = string.IsNullOrWhiteSpace(browseVm.Error)
+            ? browseVm.IsPresetsView
+                ? GetString(Resource.String.no_presets_found)
+                : mode == ModeUsb
+                    ? GetString(Resource.String.no_usb_files)
+                    : GetString(Resource.String.no_dlna_servers)
+            : browseVm.Error;
         listView.Visibility = rows.Count == 0 ? ViewStates.Gone : ViewStates.Visible;
         actionsRow.Visibility = isDlnaEmpty ? ViewStates.Gone : ViewStates.Visible;
         breadcrumbText.Visibility = isDlnaEmpty ? ViewStates.Gone : ViewStates.Visible;

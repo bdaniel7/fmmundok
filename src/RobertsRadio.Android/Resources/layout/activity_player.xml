@@ -74,6 +74,15 @@
         </LinearLayout>
 
         <ImageButton
+            android:id="@+id/sleepTimerButton"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="4dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/sleep_timer"
+            android:src="@drawable/ic_timer" />
+
+        <ImageButton
             android:id="@+id/listButton"
             android:layout_width="36dp"
             android:layout_height="36dp"
@@ -544,6 +553,7 @@
             android:textSize="11sp" />
     </LinearLayout>
 </LinearLayout>
+
 
 
 

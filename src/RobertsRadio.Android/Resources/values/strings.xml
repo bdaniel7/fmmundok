@@ -61,6 +61,18 @@
     <string name="usb_files">USB files and folders</string>
     <string name="no_usb_files">No USB files found</string>
     <string name="saved_stations">saved stations</string>
+    <string name="fm_presets">FM presets</string>
+    <string name="no_presets_found">No presets found</string>
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="sleep_timer_set">Sleep timer set</string>
+    <string name="sleep_timer_off">Turn sleep timer off</string>
+    <string name="sleep_timer_active">Sleep timer: %1 remaining</string>
+    <string name="sleep_5_min">5 minutes</string>
+    <string name="sleep_10_min">10 minutes</string>
+    <string name="sleep_15_min">15 minutes</string>
+    <string name="sleep_30_min">30 minutes</string>
+    <string name="sleep_45_min">45 minutes</string>
+    <string name="sleep_60_min">1 hour</string>
     <string name="mute">Mute</string>
     <string name="unmute">Unmute</string>
 
@@ -83,5 +95,7 @@
     <string name="choose_file">Choose a file to play</string>
     <string name="close_browse">Close browser</string>
 </resources>
+
+
 
 

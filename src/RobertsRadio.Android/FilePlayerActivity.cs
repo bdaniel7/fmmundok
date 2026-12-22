@@ -21,6 +21,7 @@ public class FilePlayerActivity : Activity
   NowPlayingViewModel nowPlayingVm = null!;
 
   ImageButton fileBackButton = null!;
+  ImageButton fileSleepTimerButton = null!;
   ImageView fileArtImage = null!;
   TextView fileArtPlaceholder = null!;
   TextView fileSourceChipText = null!;
@@ -95,6 +96,7 @@ public class FilePlayerActivity : Activity
     void bindViews()
     {
         fileBackButton = FindViewById<ImageButton>(Resource.Id.fileBackButton)!;
+        fileSleepTimerButton = FindViewById<ImageButton>(Resource.Id.fileSleepTimerButton)!;
         fileArtImage = FindViewById<ImageView>(Resource.Id.fileArtImage)!;
         fileArtPlaceholder = FindViewById<TextView>(Resource.Id.fileArtPlaceholder)!;
         fileSourceChipText = FindViewById<TextView>(Resource.Id.fileSourceChipText)!;
@@ -121,6 +123,7 @@ public class FilePlayerActivity : Activity
     void wireEvents()
     {
         fileBackButton.Click += (_, _) => Finish();
+        fileSleepTimerButton.Click += (_, _) => showSleepTimerDialog();
 
         filePlayPauseButton.Click += async (_, _) =>
         {
@@ -228,10 +231,13 @@ public class FilePlayerActivity : Activity
         fileStatusChipText.Text = string.IsNullOrWhiteSpace(nowPlayingVm.StatusText)
             ? GetString(Resource.String.status)
             : nowPlayingVm.StatusText;
-        fileFormatChipText.Text = string.IsNullOrWhiteSpace(nowPlayingVm.ModeLabel)
-            ? GetString(Resource.String.file)
-            : nowPlayingVm.ModeLabel;
+        fileFormatChipText.Text = nowPlayingVm.IsSleepTimerActive
+            ? GetString(Resource.String.sleep_timer) + " " + nowPlayingVm.SleepTimerText
+            : string.IsNullOrWhiteSpace(nowPlayingVm.ModeLabel)
+                ? GetString(Resource.String.file)
+                : nowPlayingVm.ModeLabel;
         fileActionText.Text = nowPlayingVm.PlayPauseText;
+        fileSleepTimerButton.Alpha = nowPlayingVm.IsSleepTimerActive ? 1.0f : 0.55f;
         _ = loadArtwork(nowPlayingVm.ArtworkUri);
 
         filePlayPauseButton.SetImageResource(nowPlayingVm.IsPlaying
@@ -262,6 +268,59 @@ public class FilePlayerActivity : Activity
             ? Resource.Drawable.ic_volume_off
             : Resource.Drawable.ic_volume);
     }
+
+    void showSleepTimerDialog()
+    {
+        var options = new (string label, int minutes)[]
+        {
+            (GetString(Resource.String.sleep_5_min), 5),
+            (GetString(Resource.String.sleep_10_min), 10),
+            (GetString(Resource.String.sleep_15_min), 15),
+            (GetString(Resource.String.sleep_30_min), 30),
+            (GetString(Resource.String.sleep_45_min), 45),
+            (GetString(Resource.String.sleep_60_min), 60),
+        };
+
+        var labels = options.Select(o => o.label).ToList();
+        if (nowPlayingVm.IsSleepTimerActive)
+            labels.Insert(0, GetString(Resource.String.sleep_timer_off));
+
+        new AlertDialog.Builder(this)!
+            .SetTitle(Resource.String.sleep_timer)!
+            .SetItems(labels.ToArray(), (_, e) =>
+            {
+                if (nowPlayingVm.IsSleepTimerActive)
+                {
+                    if (e.Which == 0)
+                    {
+                        nowPlayingVm.CancelSleepTimer();
+                        RunOnUiThread(update);
+                        Toast.MakeText(this, Resource.String.sleep_timer_off, ToastLength.Short)?.Show();
+                        return;
+                    }
+                    var idx = e.Which - 1;
+                    var choice = options[idx];
+                    nowPlayingVm.StartSleepTimer(TimeSpan.FromMinutes(choice.minutes));
+                    RunOnUiThread(update);
+                    Toast.MakeText(this, GetString(Resource.String.sleep_timer_set) + ": " + choice.label, ToastLength.Short)?.Show();
+                    return;
+                }
+
+                var choice2 = options[e.Which];
+                nowPlayingVm.StartSleepTimer(TimeSpan.FromMinutes(choice2.minutes));
+                RunOnUiThread(update);
+                Toast.MakeText(this, GetString(Resource.String.sleep_timer_set) + ": " + choice2.label, ToastLength.Short)?.Show();
+            })!
+            .SetNegativeButton(global::Android.Resource.String.Cancel, (EventHandler<global::Android.Content.DialogClickEventArgs>?)null)
+            .Show();
+    }
 }
+
+
+
+
+
+
+
 
 

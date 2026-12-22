@@ -29,6 +29,7 @@ public class PlayerActivity : Activity
   ImageButton playerBackButton = null!;
   TextView playerRadioNameText = null!;
   TextView playerModeText = null!;
+  ImageButton sleepTimerButton = null!;
   ImageButton listButton = null!;
   ImageButton playerMenuButton = null!;
 
@@ -133,6 +134,7 @@ public class PlayerActivity : Activity
         playerBackButton = FindViewById<ImageButton>(Resource.Id.playerBackButton)!;
         playerRadioNameText = FindViewById<TextView>(Resource.Id.playerRadioNameText)!;
         playerModeText = FindViewById<TextView>(Resource.Id.playerModeText)!;
+        sleepTimerButton = FindViewById<ImageButton>(Resource.Id.sleepTimerButton)!;
         listButton = FindViewById<ImageButton>(Resource.Id.listButton)!;
         playerMenuButton = FindViewById<ImageButton>(Resource.Id.playerMenuButton)!;
         playerNowPlayingPanel = FindViewById(Resource.Id.playerNowPlayingPanel)!;
@@ -183,6 +185,7 @@ public class PlayerActivity : Activity
     {
         playerBackButton.Click += (_, _) => Finish();
 
+        sleepTimerButton.Click += (_, _) => showSleepTimerDialog();
         listButton.Click += (_, _) => openBrowseOverlay();
 
         playerMenuButton.Click += (_, _) => showMenu();
@@ -290,6 +293,52 @@ public class PlayerActivity : Activity
         menu.Show();
     }
 
+    void showSleepTimerDialog()
+    {
+        var options = new (string label, int minutes)[]
+        {
+            (GetString(Resource.String.sleep_5_min), 5),
+            (GetString(Resource.String.sleep_10_min), 10),
+            (GetString(Resource.String.sleep_15_min), 15),
+            (GetString(Resource.String.sleep_30_min), 30),
+            (GetString(Resource.String.sleep_45_min), 45),
+            (GetString(Resource.String.sleep_60_min), 60),
+        };
+
+        var labels = options.Select(o => o.label).ToList();
+        if (nowPlayingVm.IsSleepTimerActive)
+            labels.Insert(0, GetString(Resource.String.sleep_timer_off));
+
+        new AlertDialog.Builder(this)!
+            .SetTitle(Resource.String.sleep_timer)!
+            .SetItems(labels.ToArray(), (_, e) =>
+            {
+                if (nowPlayingVm.IsSleepTimerActive)
+                {
+                    if (e.Which == 0)
+                    {
+                        nowPlayingVm.CancelSleepTimer();
+                        RunOnUiThread(update);
+                        Toast.MakeText(this, Resource.String.sleep_timer_off, ToastLength.Short)?.Show();
+                        return;
+                    }
+                    var idx = e.Which - 1;
+                    var choice = options[idx];
+                    nowPlayingVm.StartSleepTimer(TimeSpan.FromMinutes(choice.minutes));
+                    RunOnUiThread(update);
+                    Toast.MakeText(this, GetString(Resource.String.sleep_timer_set) + ": " + choice.label, ToastLength.Short)?.Show();
+                    return;
+                }
+
+                var choice2 = options[e.Which];
+                nowPlayingVm.StartSleepTimer(TimeSpan.FromMinutes(choice2.minutes));
+                RunOnUiThread(update);
+                Toast.MakeText(this, GetString(Resource.String.sleep_timer_set) + ": " + choice2.label, ToastLength.Short)?.Show();
+            })!
+            .SetNegativeButton(global::Android.Resource.String.Cancel, (EventHandler<DialogClickEventArgs>?)null)
+            .Show();
+    }
+
     async Task initAsync(string? requestedMode)
     {
         if (!string.IsNullOrWhiteSpace(requestedMode))
@@ -340,9 +389,8 @@ public class PlayerActivity : Activity
             {
                 case ModeFm:
                     // FM is a live tuner: switch the radio, then show its station details.
-                    // There is no browseable list, so no nav session is opened.
-                    await radio.SetModeAsync(FsApiNodes.ModeKeys.FM);
-                    await nowPlayingVm.RefreshAsync();
+                    // FM has presets (no nav folder browser), loaded on demand.
+                    await browseVm.OpenFmAsync();
                     break;
                 case ModeUsb:
                     await browseVm.OpenMusicPlayerAsync();
@@ -371,8 +419,9 @@ public class PlayerActivity : Activity
             applyModeChrome();
             update();
             // Browsing lives in its own sheet above the player: opening USB/DLNA
-            // immediately presents the file browser over the playing item.
-            if (mode is ModeUsb or ModeDlna)
+            // immediately presents the file browser over the playing item. FM opens
+            // the preset list (FM has presets but no folder browser).
+            if (mode is ModeUsb or ModeDlna or ModeFm)
                 RunOnUiThread(openBrowseOverlay);
         }
     }
@@ -396,13 +445,13 @@ public class PlayerActivity : Activity
         };
         playerModeText.Text = label;
 
-        // FM is a live tuner with no browsable list. Pause/Stop are not supported
-        // by this firmware in FM mode, so do not offer them there.
-        var isLiveTuner = mode == ModeFm;
-        listButton.Visibility = isLiveTuner ? ViewStates.Gone : ViewStates.Visible;
-        playerPrevButton.Visibility = isLiveTuner ? ViewStates.Visible : ViewStates.Gone;
-        playerNextButton.Visibility = isLiveTuner ? ViewStates.Visible : ViewStates.Gone;
-        playerStopButton.Visibility = isLiveTuner ? ViewStates.Gone : ViewStates.Visible;
+        // FM is a live tuner (no nav browser), but it does have presets.
+        // Pause/Stop are not supported by this firmware in FM mode.
+        var isFm = mode == ModeFm;
+        listButton.Visibility = ViewStates.Visible;
+        playerPrevButton.Visibility = isFm ? ViewStates.Visible : ViewStates.Gone;
+        playerNextButton.Visibility = isFm ? ViewStates.Visible : ViewStates.Gone;
+        playerStopButton.Visibility = isFm ? ViewStates.Gone : ViewStates.Visible;
         // The player always shows the currently playing item; browsing is a separate overlay.
         playerNowPlayingPanel.Visibility = ViewStates.Visible;
         playerListPanel.Visibility = ViewStates.Gone;
@@ -544,6 +593,15 @@ public class PlayerActivity : Activity
     }
 
 }
+
+
+
+
+
+
+
+
+
 
 
 

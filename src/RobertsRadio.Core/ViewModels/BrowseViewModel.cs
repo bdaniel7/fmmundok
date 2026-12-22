@@ -12,7 +12,9 @@ namespace RobertsRadio.Core.ViewModels;
 public sealed partial class BrowseViewModel : ObservableObject
 {
   readonly IBrowseService      browse;
+  readonly IRadioService       radio;
   readonly NowPlayingViewModel nowPlaying;
+  readonly IFmPresetNameStore? fmNames;
 
     [ObservableProperty] IReadOnlyList<NavItem> items      = Array.Empty<NavItem>();
     [ObservableProperty] IReadOnlyList<NavItem> presets    = Array.Empty<NavItem>();
@@ -27,10 +29,12 @@ public sealed partial class BrowseViewModel : ObservableObject
     [ObservableProperty] bool                   canShowPresets;
     [ObservableProperty] BrowseState            state = BrowseState.Idle;
 
-    public BrowseViewModel(IBrowseService browse, NowPlayingViewModel nowPlaying)
+    public BrowseViewModel(IBrowseService browse, IRadioService radio, NowPlayingViewModel nowPlaying, IFmPresetNameStore? fmNames = null)
     {
         this.browse     = browse;
+        this.radio      = radio;
         this.nowPlaying = nowPlaying;
+        this.fmNames    = fmNames;
     }
 
     public Task OpenInternetRadioAsync()
@@ -41,6 +45,19 @@ public sealed partial class BrowseViewModel : ObservableObject
             CanShowPresets = true;
             await loadPresetsAsync();
             IsPresetsView = false;
+        }, refreshNowPlaying: true);
+
+    public Task OpenFmAsync()
+        => runAsync(async () =>
+        {
+            await radio.SetModeAsync(FsApiNodes.ModeKeys.FM);
+            ModeLabel = "FM Radio";
+            Items = Array.Empty<NavItem>();
+            CanShowPresets = true;
+            await loadPresetsAsync();
+            IsPresetsView = true;
+            Breadcrumb = "FM Radio";
+            StatusText = Presets.Count == 0 ? "No FM presets found." : $"{Presets.Count} preset(s)";
         }, refreshNowPlaying: true);
 
     public Task OpenMusicPlayerAsync()
@@ -109,8 +126,27 @@ public sealed partial class BrowseViewModel : ObservableObject
 
     async Task loadPresetsAsync()
     {
-        Presets = await browse.GetPresetsAsync();
+        var items = await browse.GetPresetsAsync();
+        Presets = decorateFmPresets(items);
         IsPresetsView = true;
+    }
+
+    IReadOnlyList<NavItem> decorateFmPresets(IReadOnlyList<NavItem> items)
+    {
+        if (fmNames is null || items.Count == 0) return items;
+
+        // Only decorate when the list looks like FM presets (frequencies).
+        var looksFm = items.Any(i => JsonFmPresetNameStore.LooksLikeFrequency(i.Name));
+        if (!looksFm) return items;
+
+        return items.Select(i =>
+        {
+            var freq = i.Name?.Trim() ?? "";
+            var station = fmNames.GetName(freq);
+            if (string.IsNullOrWhiteSpace(station)) return i;
+            if (string.Equals(freq, station, StringComparison.OrdinalIgnoreCase)) return i;
+            return new NavItem(i.Key, $"{station} ({freq})", i.Type, i.SubType);
+        }).ToList();
     }
 
     async Task runAsync(Func<Task> action, bool refreshNowPlaying = false)
@@ -141,11 +177,15 @@ public sealed partial class BrowseViewModel : ObservableObject
     {
         Items = IsPresetsView ? Presets : browse.Items;
         Breadcrumb = IsPresetsView
-            ? $"{browse.Breadcrumb} / Presets"
+            ? (Breadcrumb.Contains("/ Presets", StringComparison.Ordinal) ? Breadcrumb : $"{(string.IsNullOrWhiteSpace(Breadcrumb) ? ModeLabel : Breadcrumb)} / Presets")
             : browse.Breadcrumb;
-        StatusText = string.IsNullOrWhiteSpace(Error) ? browse.StatusText : Error;
+        StatusText = string.IsNullOrWhiteSpace(Error)
+            ? (IsPresetsView ? (Presets.Count == 0 ? "No presets found." : $"{Presets.Count} preset(s)") : browse.StatusText)
+            : Error;
         State = browse.State;
         CanGoBack = !IsPresetsView && browse.CanGoBack;
         CanLoadMore = !IsPresetsView && browse.CanLoadMore;
     }
 }
+
+

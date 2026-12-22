@@ -21,7 +21,7 @@ static class ArtworkLoader
         {
             using var response = await client.GetAsync(parsed);
             if (!response.IsSuccessStatusCode) return null;
-            using var stream = await response.Content.ReadAsStreamAsync();
+            await using var stream = await response.Content.ReadAsStreamAsync();
             return await BitmapFactory.DecodeStreamAsync(stream);
         }
         catch

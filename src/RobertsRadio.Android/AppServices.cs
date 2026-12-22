@@ -33,6 +33,12 @@ public static class AppServices
                       ?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             return new JsonRadioDeviceStore(Path.Combine(dir, "radios.json"));
         });
+        services.AddSingleton<IFmPresetNameStore>(_ =>
+        {
+            var dir = global::Android.App.Application.Context.FilesDir?.AbsolutePath
+                      ?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            return new JsonFmPresetNameStore(Path.Combine(dir, "fm-presets.json"));
+        });
         services.AddSingleton<IRadioConnectionService>(sp => new RadioConnectionService(
             sp.GetRequiredService<ILogger<RadioConnectionService>>(),
             httpClient: sp.GetRequiredService<HttpClient>()));

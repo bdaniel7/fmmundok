@@ -10,7 +10,9 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
 {
   readonly IRadioConnectionService connection;
   readonly IRadioService           radio;
+  readonly IFmPresetNameStore?     fmNames;
   CancellationTokenSource?         pollCts;
+  CancellationTokenSource?         sleepCts;
   bool                             isScrubbing;
   bool                             stoppedViaStop;
   int                              pollTicks;
@@ -40,11 +42,14 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
     [ObservableProperty] string? error;
     [ObservableProperty] bool    isPlaying;
     [ObservableProperty] string  playPauseText = "Play";
+    [ObservableProperty] bool    isSleepTimerActive;
+    [ObservableProperty] string  sleepTimerText = "";
 
-    public NowPlayingViewModel(IRadioConnectionService connection, IRadioService radio)
+    public NowPlayingViewModel(IRadioConnectionService connection, IRadioService radio, IFmPresetNameStore? fmNames = null)
     {
         this.connection = connection;
         this.radio      = radio;
+        this.fmNames    = fmNames;
     }
 
     public void StartPolling()
@@ -59,6 +64,92 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
         pollCts?.Cancel();
         pollCts?.Dispose();
         pollCts = null;
+    }
+
+    public void StartSleepTimer(TimeSpan duration)
+    {
+        CancelSleepTimer();
+        sleepCts = new CancellationTokenSource();
+        IsSleepTimerActive = true;
+        SleepTimerText = formatRemaining(duration);
+        _ = sleepLoopAsync(duration, sleepCts.Token);
+    }
+
+    public void CancelSleepTimer()
+    {
+        sleepCts?.Cancel();
+        sleepCts?.Dispose();
+        sleepCts = null;
+        IsSleepTimerActive = false;
+        SleepTimerText = "";
+    }
+
+    async Task sleepLoopAsync(TimeSpan duration, CancellationToken ct)
+    {
+        var completed = false;
+        try
+        {
+            var end = DateTimeOffset.UtcNow + duration;
+            while (!ct.IsCancellationRequested)
+            {
+                var remaining = end - DateTimeOffset.UtcNow;
+                if (remaining <= TimeSpan.Zero) break;
+                SleepTimerText = formatRemaining(remaining);
+                var delay = remaining > TimeSpan.FromSeconds(15) ? TimeSpan.FromSeconds(5) : TimeSpan.FromSeconds(1);
+                if (delay > remaining) delay = remaining;
+                await Task.Delay(delay, ct).ConfigureAwait(false);
+            }
+
+            if (ct.IsCancellationRequested) return;
+            completed = true;
+            SleepTimerText = "0:00";
+            await safeAsync(async () =>
+            {
+                // Best-effort stop, then power off (as requested).
+                try { await radio.StopAsync(ct).ConfigureAwait(false); }
+                catch (Exception ex) { Diagnostics.Log("Sleep timer stop failed: " + ex); }
+                await radio.SetPowerAsync(false, ct).ConfigureAwait(false);
+                IsPoweredOn = false;
+                PowerText = "Radio off";
+                StatusText = "Standby";
+                IsPlaying = false;
+                PlayPauseText = "Play";
+                StationOrTrack = "(standby)";
+            }).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            Diagnostics.Log("Sleep timer failed: " + ex);
+            Error = ex.Message;
+        }
+        finally
+        {
+            // Clear only when this timer finished or was cancelled without being replaced.
+            if (completed || (sleepCts is not null && ReferenceEquals(sleepCts.Token, ct)))
+            {
+                if (completed)
+                {
+                    IsSleepTimerActive = false;
+                    SleepTimerText = "";
+                    sleepCts?.Dispose();
+                    sleepCts = null;
+                }
+            }
+        }
+    }
+
+    static string formatRemaining(TimeSpan ts)
+    {
+        if (ts < TimeSpan.Zero) ts = TimeSpan.Zero;
+        var totalMinutes = (int)Math.Ceiling(ts.TotalMinutes);
+        if (ts.TotalHours >= 1)
+        {
+            var hours = (int)ts.TotalHours;
+            var minutes = ts.Minutes;
+            return minutes == 0 ? $"{hours}h" : $"{hours}h {minutes}m";
+        }
+        return $"{totalMinutes} min";
     }
 
     [RelayCommand]
@@ -305,7 +396,25 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
         if (now.Status != FsApiNodes.PlayStatusValue.PAUSED) stoppedViaStop = false;
 
         ModeLabel = modeLabel ?? "";
-        StationOrTrack = now.Name ?? "(no track)";
+        var stationName = now.Name ?? "";
+        var frequency = formatFmFrequency(now.Frequency)
+                        ?? (JsonFmPresetNameStore.LooksLikeFrequency(now.Name) ? JsonFmPresetNameStore.NormalizeFmFrequency(now.Name) : null);
+
+        if (isFmMode(now.ModeId, modeLabel) && fmNames is not null && frequency is not null)
+        {
+            // If FSAPI ever provides a real station name (e.g. RDS PS) different from the
+            // frequency, remember it. The 93i currently exposes only frequency.
+            var candidate = firstNonFrequency(now.Text, now.Artist, now.Name);
+            if (!string.IsNullOrWhiteSpace(candidate))
+                fmNames.Remember(frequency, candidate);
+
+            var saved = fmNames.GetName(frequency);
+            stationName = !string.IsNullOrWhiteSpace(saved)
+                ? $"{saved} ({frequency})"
+                : frequency;
+        }
+
+        StationOrTrack = string.IsNullOrWhiteSpace(stationName) ? "(no track)" : stationName;
         Artist = now.Artist ?? "";
         Album = now.Album ?? "";
         ArtworkUri = now.GraphicUri ?? "";
@@ -357,7 +466,34 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
     static string formatTime(TimeSpan ts)
         => ts.TotalHours >= 1 ? ts.ToString(@"h\:mm\:ss") : ts.ToString(@"m\:ss");
 
-    public void Dispose() => StopPolling();
+    static bool isFmMode(string? modeId, string? modeLabel)
+        => string.Equals(modeId, "5", StringComparison.OrdinalIgnoreCase)
+           || string.Equals(modeLabel, "FM", StringComparison.OrdinalIgnoreCase)
+           || (modeLabel?.Contains("FM", StringComparison.OrdinalIgnoreCase) ?? false);
+
+    static string? formatFmFrequency(string? value) => JsonFmPresetNameStore.NormalizeFmFrequency(value);
+
+    static string? firstNonFrequency(params string?[] values)
+    {
+        foreach (var value in values)
+        {
+            var v = value?.Trim();
+            if (string.IsNullOrWhiteSpace(v)) continue;
+            if (JsonFmPresetNameStore.LooksLikeFrequency(v)) continue;
+            return v;
+        }
+        return null;
+    }
+
+    public void Dispose()
+    {
+        CancelSleepTimer();
+        StopPolling();
+    }
 }
+
+
+
+
 
 

@@ -6,6 +6,7 @@ Android remote-control app for the **Roberts Stream 93i**, built with C# and **.
 
 - **Connect to radio** on local LAN (manual host/IP + PIN), remembers last radio, auto-reconnect on startup.
 - **Power control**: shows radio standby/on state and can power the radio on/off from the home radio row and the player header.
+- **Sleep timer** (Internet Radio, FM, USB/DLNA player): choose 5/10/15/30/45/60 minutes; when it expires the app sends Stop and powers the radio off.
 - **Now Playing**: station/track metadata, artwork (when available), play status, volume control/mute, and stream details (URL/bitrate/format when exposed by firmware).
 - **Transport controls**: Play/Pause toggle and Stop, with mode-aware behavior for the Roberts 93i FSAPI quirks.
   - Internet Radio: no real pause; Stop stops the stream; Play resumes correctly after IR stopped-idle state.
@@ -14,7 +15,7 @@ Android remote-control app for the **Roberts Stream 93i**, built with C# and **.
 - **Internet Radio**: browse stations, play selected station, presets list/select.
 - **USB / Media Player**: browse folders/files on radio-attached USB, select file to play, file-details screen, seek bar for seekable tracks.
 - **DLNA / shared media**: browse media servers exposed by the radio's Media Player navigation and play tracks (same browse/play infrastructure as USB), with a dedicated “No DLNA servers found” empty screen and retry button.
-- **FM mode**: switch to FM and use scan/previous/next controls.
+- **FM mode**: switch to FM, scan/previous/next, and list/select FM presets. If the radio/FSAPI provides a station name (e.g. RDS), the app remembers it locally and shows it next to the preset frequency.
 - **Mode switching**: Internet Radio, USB, DLNA/Shared media, FM from the menu.
 - **Android 6+ support**: `minSdkVersion 23` (Android 6.0 Marshmallow), universal APK (arm/arm64/x86/x64).
 
@@ -86,3 +87,6 @@ Minimal diagnostics are written to logcat under tag `RobertsRadio` (no startup/D
 ```powershell
 adb logcat -v time -s RobertsRadio:I AndroidRuntime:E
 ```
+
+
+

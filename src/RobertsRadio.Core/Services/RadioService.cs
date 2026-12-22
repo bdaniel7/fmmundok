@@ -86,6 +86,7 @@ public sealed class RadioService : IRadioService
         var positionMs = await tryGetLong(FsApiNodes.Play.POSITION, ct).ConfigureAwait(false);
         var caps = await tryGetInt(FsApiNodes.Play.CAPS, ct).ConfigureAwait(false);
         var mode = await tryGetString(FsApiNodes.Sys.Mode.CURRENT, ct).ConfigureAwait(false);
+        var frequency = await tryGetString(FsApiNodes.Play.FREQUENCY, ct).ConfigureAwait(false);
 
         // Firmware-dependent: the 93i does not expose these, but newer FSAPI versions do.
         var streamUrl = await tryGetString(FsApiNodes.Play.Info.URL, ct).ConfigureAwait(false);
@@ -105,7 +106,8 @@ public sealed class RadioService : IRadioService
             Caps: caps,
             StreamUrl: nullIfEmpty(streamUrl),
             Bitrate: nullIfEmpty(bitrate),
-            Format: nullIfEmpty(format));
+            Format: nullIfEmpty(format),
+            Frequency: nullIfEmpty(frequency));
     }
 
     public async Task<int> GetVolumeAsync(CancellationToken ct = default)
@@ -187,9 +189,25 @@ public sealed class RadioService : IRadioService
 
     public async Task<IReadOnlyList<NavItem>> GetPresetItemsAsync(CancellationToken ct = default)
     {
+        // 93i FM presets are exposed via nav.presets but only when nav.state is active.
+        // Try the direct read first (works in some modes), then activate nav.state and retry.
         var list = await client.ListGetNextAsync(FsApiNodes.Nav.Presets.LIST, -1, 40, ct).ConfigureAwait(false);
+        if (!list.IsOk && !list.IsEnd)
+        {
+            try
+            {
+                await SetNavStateAsync(true, ct).ConfigureAwait(false);
+                await Task.Delay(250, ct).ConfigureAwait(false);
+                list = await client.ListGetNextAsync(FsApiNodes.Nav.Presets.LIST, -1, 40, ct).ConfigureAwait(false);
+            }
+            catch
+            {
+                // Keep the original empty result.
+            }
+        }
+
         if (!list.IsOk && !list.IsEnd) return Array.Empty<NavItem>();
-        return parseNavItems(list);
+        return parseNavItems(list).Where(i => !string.IsNullOrWhiteSpace(i.Name)).ToList();
     }
 
     public async Task SelectPresetAsync(int key, CancellationToken ct = default)
@@ -198,9 +216,15 @@ public sealed class RadioService : IRadioService
         {
             await client.SetAsync(FsApiNodes.Nav.Presets.SELECT, key, ct).ConfigureAwait(false);
         }
-        catch (FsApiNodeException ex) when (ex.Status == FsApiStatus.NODE_DOES_NOT_EXIST)
+        catch (FsApiNodeException ex) when (ex.Status == FsApiStatus.NODE_DOES_NOT_EXIST || ex.Status == FsApiStatus.NODE_BLOCKED)
         {
-            // Firmware-dependent: some devices expose preset playback through selectItem instead.
+            // Firmware-dependent: some devices/modes expose preset playback through selectItem instead.
+            try
+            {
+                await SetNavStateAsync(true, ct).ConfigureAwait(false);
+                await Task.Delay(150, ct).ConfigureAwait(false);
+            }
+            catch { }
             await client.SetAsync(FsApiNodes.Nav.Action.SELECT_ITEM, key, ct).ConfigureAwait(false);
         }
     }
@@ -245,3 +269,4 @@ public sealed class RadioService : IRadioService
 
     static string? nullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 }
+

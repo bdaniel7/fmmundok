@@ -35,6 +35,14 @@
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
+            <ImageButton
+                android:id="@+id/fileSleepTimerButton"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/sleep_timer"
+                android:src="@drawable/ic_timer" />
+
             <TextView
                 android:id="@+id/fileSourceChipText"
                 android:layout_width="wrap_content"
@@ -410,3 +418,4 @@
         </LinearLayout>
     </LinearLayout>
 </ScrollView>
+

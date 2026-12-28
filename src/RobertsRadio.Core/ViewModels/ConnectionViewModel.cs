@@ -108,17 +108,24 @@ public sealed partial class ConnectionViewModel : ObservableObject
 
     [RelayCommand]
     public Task ConnectAsync()
-        => connectToAsync(
-            SelectedDevice ?? (string.IsNullOrWhiteSpace(Host) ? null : RadioDevice.FromHost(Host.Trim())),
-            Pin,
-            "Connecting");
+        => connectToAsync(resolveManualTarget(), Pin, "Connecting");
 
     [RelayCommand]
     public Task ReconnectAsync()
         => connectToAsync(
-            connection.LastDevice ?? SelectedDevice ?? (string.IsNullOrWhiteSpace(Host) ? null : RadioDevice.FromHost(Host.Trim())),
+            resolveManualTarget() ?? connection.LastDevice ?? SelectedDevice,
             Pin,
             "Reconnecting");
+
+    RadioDevice? resolveManualTarget()
+    {
+        var typed = string.IsNullOrWhiteSpace(Host) ? null : RadioDevice.FromHost(Host.Trim());
+        // A manually entered IP always wins over a stale spinner/discovery selection.
+        if (typed is not null &&
+            (SelectedDevice is null || !string.Equals(SelectedDevice.Host, typed.Host, StringComparison.OrdinalIgnoreCase)))
+            return typed;
+        return SelectedDevice ?? typed;
+    }
 
     async Task connectToAsync(RadioDevice? target, string pin, string verb)
     {
@@ -144,7 +151,7 @@ public sealed partial class ConnectionViewModel : ObservableObject
         catch (Exception ex)
         {
             var detail = ex.GetBaseException().Message;
-            Status = $"{verb} failed: {detail}";
+            Status = $"{verb} to {target.Host} failed: {detail}";
         }
         finally
         {

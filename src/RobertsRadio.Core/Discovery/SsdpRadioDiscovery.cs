@@ -80,7 +80,9 @@ public sealed class SsdpRadioDiscovery : IDeviceDiscovery
             var host = locationUri.Host;
             if (!seen.Add(host)) continue;
 
-            // Heuristic: keep FS devices, or anything that exposes /fsapi on probe.
+            // Only keep genuine FSAPI radios: the ST header advertises Frontier Silicon/FSAPI,
+            // or the /device description contains a <webfsapi> endpoint. A plain SSDP responder
+            // with a /device path is NOT necessarily a radio.
             var stHeader = headers.TryGetValue("st", out var stv) ? stv : string.Empty;
             var isFs = stHeader.Contains("frontier-silicon", StringComparison.OrdinalIgnoreCase)
                        || stHeader.Contains("fsapi", StringComparison.OrdinalIgnoreCase)
@@ -115,9 +117,11 @@ public sealed class SsdpRadioDiscovery : IDeviceDiscovery
             {
                 var xml = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
                 var doc = XDocument.Parse(xml);
-                var name = doc.Descendants("friendlyName").FirstOrDefault()?.Value?.Trim();
                 var webfsapi = doc.Descendants("webfsapi").FirstOrDefault()?.Value?.Trim();
-                Uri api = !string.IsNullOrWhiteSpace(webfsapi) && Uri.TryCreate(webfsapi, UriKind.Absolute, out var parsed)
+                if (string.IsNullOrWhiteSpace(webfsapi)) return null;
+
+                var name = doc.Descendants("friendlyName").FirstOrDefault()?.Value?.Trim();
+                Uri api = Uri.TryCreate(webfsapi, UriKind.Absolute, out var parsed)
                     ? parsed
                     : new UriBuilder("http", host, 80, "/fsapi").Uri;
                 return new RadioDevice(string.IsNullOrWhiteSpace(name) ? host : name, host, api.Port, api);
@@ -126,13 +130,6 @@ public sealed class SsdpRadioDiscovery : IDeviceDiscovery
         catch
         {
             // ignore, fall back
-        }
-
-        // Fall back: if LOCATION looks like fsapi device, return host.
-        if (locationUri.AbsolutePath.Contains("fsapi", StringComparison.OrdinalIgnoreCase) ||
-            locationUri.AbsolutePath.Contains("device", StringComparison.OrdinalIgnoreCase))
-        {
-            return RadioDevice.FromHost(host);
         }
 
         return null;

@@ -125,16 +125,13 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
         }
         finally
         {
-            // Clear only when this timer finished or was cancelled without being replaced.
-            if (completed || (sleepCts is not null && ReferenceEquals(sleepCts.Token, ct)))
+            // Cancellation is handled by CancelSleepTimer/StartSleepTimer; only clear on expiry.
+            if (completed)
             {
-                if (completed)
-                {
-                    IsSleepTimerActive = false;
-                    SleepTimerText = "";
-                    sleepCts?.Dispose();
-                    sleepCts = null;
-                }
+                IsSleepTimerActive = false;
+                SleepTimerText = "";
+                sleepCts?.Dispose();
+                sleepCts = null;
             }
         }
     }

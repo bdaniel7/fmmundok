@@ -158,17 +158,25 @@ public class MainActivity : Activity
             connectionVm.Host = hostInput.Text ?? "";
             connectionVm.Pin = pinInput.Text ?? "";
             await connectionVm.DiscoverAsync();
-            RunOnUiThread(() => refreshDevices());
+            // Keep "Manual IP" selected when the user already typed an address.
+            RunOnUiThread(() => refreshDevices(selectFirst: string.IsNullOrWhiteSpace(hostInput.Text?.Trim())));
         };
 
         connectButton.Click += async (_, _) =>
         {
-            connectionVm.Host = hostInput.Text ?? "";
+            var typedHost = hostInput.Text?.Trim() ?? "";
+            connectionVm.Host = typedHost;
             connectionVm.Pin = pinInput.Text ?? "";
+            RadioDevice? chosen = null;
             if (devicesSpinner.SelectedItemPosition > 0 && devicesSpinner.SelectedItemPosition - 1 < devices.Count)
-                connectionVm.SelectedDevice = devices[devicesSpinner.SelectedItemPosition - 1];
-            else
-                connectionVm.SelectedDevice = null;
+            {
+                var candidate = devices[devicesSpinner.SelectedItemPosition - 1];
+                // Never let an auto-selected discovery result override a manually typed IP.
+                if (string.IsNullOrWhiteSpace(typedHost) ||
+                    string.Equals(candidate.Host, typedHost, StringComparison.OrdinalIgnoreCase))
+                    chosen = candidate;
+            }
+            connectionVm.SelectedDevice = chosen;
 
             await connectionVm.ConnectAsync();
             RunOnUiThread(() => { refreshDevices(selectFirst: true); hostInput.Text = connectionVm.Host; pinInput.Text = connectionVm.Pin; syncFromViewModels(); });
@@ -199,8 +207,13 @@ public class MainActivity : Activity
 
         reconnectButton.Click += async (_, _) =>
         {
-            connectionVm.Host = hostInput.Text ?? "";
+            var typedHost = hostInput.Text?.Trim() ?? "";
+            connectionVm.Host = typedHost;
             connectionVm.Pin = pinInput.Text ?? "";
+            if (!string.IsNullOrWhiteSpace(typedHost) &&
+                (connectionVm.SelectedDevice is null ||
+                 !string.Equals(connectionVm.SelectedDevice.Host, typedHost, StringComparison.OrdinalIgnoreCase)))
+                connectionVm.SelectedDevice = null;
             await connectionVm.ReconnectAsync();
             RunOnUiThread(() => { refreshDevices(selectFirst: true); syncFromViewModels(); });
             await nowPlayingVm.RefreshAsync();

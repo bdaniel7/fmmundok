@@ -7,13 +7,13 @@
 - Min SDK: 23 (Android 6.0)
 - Target SDK: 36
 - Signed with the standard Android debug certificate (`CN=Android Debug`) so it can be sideloaded with `adb`.
-- Size: 22,245,941 bytes
-- SHA-256: `7BA5FCEAFBB4CF1EAD5DDD219706342B28A586D0591937A7E849883425C924AF`
+- Size: 22,250,037 bytes
+- SHA-256: `FF3CC646088F252DB1B2B326C0A64F8DE86EFED2F89CF40BBAA3F20B09C529B4`
 - Universal APK with `armeabi-v7a`, `arm64-v8a`, `x86`, and `x86_64` native libraries, so it installs on 32-bit and 64-bit Android 6+ devices.
 
 ## Features in this build
 
-- Connect/reconnect to Roberts Stream 93i over FSAPI (LAN), remembers last radio, auto-connect on startup.
+- Connect/reconnect to Roberts Stream 93i over FSAPI (LAN), remembers last radio, auto-connect on startup; a manually entered IP/PIN always takes precedence over SSDP discovery results.
 - Power on/off control with standby state (home radio row and player header; green/red status dot).
 - Sleep timer (5/10/15/30/45/60 min) for Internet Radio, FM, and audio player modes; on expiry sends Stop then powers radio off.
 - Internet Radio browse/play/presets.
@@ -59,6 +59,7 @@ The phone and Roberts 93i must be on the same LAN. Default radio address/PIN are
 dotnet publish .\src\RobertsRadio.Android\RobertsRadio.Android.csproj -c Release -f net10.0-android -p:JavaSdkDirectory="C:\Program Files\Microsoft\jdk-21.0.13.102-hotspot" -v minimal
 Copy-Item -Force .\src\RobertsRadio.Android\bin\Release\net10.0-android\publish\com.bdaniel7.robertsradio-Signed.apk .\deploy\RobertsRadio-0.6.0.apk
 ```
+
 
 
 

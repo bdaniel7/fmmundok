@@ -283,7 +283,7 @@ public class FilePlayerActivity : Activity
 
         var labels = options.Select(o => o.label).ToList();
         if (nowPlayingVm.IsSleepTimerActive)
-            labels.Insert(0, GetString(Resource.String.sleep_timer_off));
+            labels.Insert(0, GetString(Resource.String.sleep_timer_off) ?? "");
 
         new AlertDialog.Builder(this)!
             .SetTitle(Resource.String.sleep_timer)!

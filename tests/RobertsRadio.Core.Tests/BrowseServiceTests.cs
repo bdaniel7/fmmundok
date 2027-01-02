@@ -227,6 +227,25 @@ public class BrowseServiceTests
             return Task.CompletedTask;
         }
 
+        public Task<NetworkStatus> GetNetworkStatusAsync(CancellationToken ct = default)
+            => Task.FromResult(new NetworkStatus(null, 0, null, null, null, null, null, true, true, false, null, null));
+        public Task<IReadOnlyList<WifiNetwork>> ScanWifiNetworksAsync(CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<WifiNetwork>>(Array.Empty<WifiNetwork>());
+        public Task SetWifiNetworkAsync(int apKey, string? passphrase, StaticIpConfig? staticIp = null, CancellationToken ct = default)
+            => Task.CompletedTask;
+        public Task SetHiddenWifiNetworkAsync(string ssid, string? passphrase, bool secured = true, StaticIpConfig? staticIp = null, CancellationToken ct = default)
+            => Task.CompletedTask;
+        public Task SetIpConfigAsync(StaticIpConfig? staticIp, CancellationToken ct = default) => Task.CompletedTask;
+        public Task SetWiredEnabledAsync(bool enabled, StaticIpConfig? staticIp = null, CancellationToken ct = default) => Task.CompletedTask;
+        public Task StartWpsAsync(CancellationToken ct = default) => Task.CompletedTask;
+        public Task CommitNetworkChangesAsync(CancellationToken ct = default) => Task.CompletedTask;
+        public Task<RadioSettings> GetRadioSettingsAsync(CancellationToken ct = default)
+            => Task.FromResult(new RadioSettings(null, 0, Array.Empty<EqPresetOption>(), 0, false, false));
+        public Task SetFriendlyNameAsync(string name, CancellationToken ct = default) => Task.CompletedTask;
+        public Task SetEqPresetAsync(int key, CancellationToken ct = default) => Task.CompletedTask;
+        public Task SetSleepTimerAsync(int minutes, CancellationToken ct = default) => Task.CompletedTask;
+        public Task SetClock24HourAsync(bool is24Hour, CancellationToken ct = default) => Task.CompletedTask;
+
         static NavPage page() => new(Array.Empty<NavItem>(), "FS_OK", "", 0, true);
     }
 }

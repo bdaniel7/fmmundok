@@ -1,14 +1,14 @@
 # Deployment package
 
-`RobertsRadio-0.6.0.apk` is the Release build of the supported `net10.0-android` target.
+`RobertsRadio-0.7.0.apk` is the Release build of the supported `net10.0-android` target.
 
 - Package: `com.bdaniel7.robertsradio`
-- Version: `0.1.0` (version code `1`)
+- Version: `0.7.0` (version code `2`)
 - Min SDK: 23 (Android 6.0)
 - Target SDK: 36
 - Signed with the standard Android debug certificate (`CN=Android Debug`) so it can be sideloaded with `adb`.
-- Size: 22,250,037 bytes
-- SHA-256: `FF3CC646088F252DB1B2B326C0A64F8DE86EFED2F89CF40BBAA3F20B09C529B4`
+- Size: 22,549,215 bytes
+- SHA-256: `FA02B43DDF92E8EDA28A91EBC65235001F600A3A8848A5074A0E59A19227D7D2`
 - Universal APK with `armeabi-v7a`, `arm64-v8a`, `x86`, and `x86_64` native libraries, so it installs on 32-bit and 64-bit Android 6+ devices.
 
 ## Features in this build
@@ -22,6 +22,8 @@
 - FM mode with scan/next/previous controls and FM presets list/select.
 - Volume/mute, now-playing metadata/artwork, and stream info when exposed by firmware.
 - Mode-aware transport handling for 93i quirks (IR stop-idle resume, MP stop-as-pause, FM no pause/stop).
+- **Network settings** (menu → Network settings): read current Wi-Fi/IP/DNS/MAC status, scan and connect to Wi-Fi networks (including hidden SSIDs), WPS, switch between DHCP and static IP, enable/disable wired Ethernet. Wi-Fi passphrases are encrypted with the radio's RSA public key, and changes are staged then committed with a confirmation warning (radio may drop off Wi-Fi while switching).
+- **Radio settings** (menu → Radio settings): change the radio's friendly name, equalizer preset, hardware sleep timer (uses the radio's own `netRemote.sys.sleep` counter), 12/24-hour clock format, and mute.
 
 ## Diagnostics
 
@@ -40,14 +42,14 @@ adb logcat -v time -s RobertsRadio:I AndroidRuntime:E
 With the device connected and USB debugging enabled:
 
 ```powershell
-adb install -r .\deploy\RobertsRadio-0.6.0.apk
+adb install -r .\deploy\RobertsRadio-0.7.0.apk
 ```
 
 If a different signed build is already installed, uninstall first:
 
 ```powershell
 adb uninstall com.bdaniel7.robertsradio
-adb install .\deploy\RobertsRadio-0.6.0.apk
+adb install .\deploy\RobertsRadio-0.7.0.apk
 ```
 
 The phone and Roberts 93i must be on the same LAN. Default radio address/PIN are `10.0.0.36` /
@@ -57,13 +59,5 @@ The phone and Roberts 93i must be on the same LAN. Default radio address/PIN are
 
 ```powershell
 dotnet publish .\src\RobertsRadio.Android\RobertsRadio.Android.csproj -c Release -f net10.0-android -p:JavaSdkDirectory="C:\Program Files\Microsoft\jdk-21.0.13.102-hotspot" -v minimal
-Copy-Item -Force .\src\RobertsRadio.Android\bin\Release\net10.0-android\publish\com.bdaniel7.robertsradio-Signed.apk .\deploy\RobertsRadio-0.6.0.apk
+Copy-Item -Force .\src\RobertsRadio.Android\bin\Release\net10.0-android\publish\com.bdaniel7.robertsradio-Signed.apk .\deploy\RobertsRadio-0.7.0.apk
 ```
-
-
-
-
-
-
-
-

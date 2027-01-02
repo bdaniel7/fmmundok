@@ -280,6 +280,16 @@ public class PlayerActivity : Activity
         menu.Inflate(Resource.Menu.main_menu);
         menu.MenuItemClick += (_, args) =>
         {
+            if (args.Item?.ItemId == Resource.Id.menu_network_settings)
+            {
+                StartActivity(new Intent(this, typeof(NetworkSettingsActivity)));
+                return;
+            }
+            if (args.Item?.ItemId == Resource.Id.menu_radio_settings)
+            {
+                StartActivity(new Intent(this, typeof(RadioSettingsActivity)));
+                return;
+            }
             var next = args.Item?.ItemId switch
             {
                 Resource.Id.menu_internet_radio => ModeInternetRadio,

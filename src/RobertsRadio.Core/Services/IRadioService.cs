@@ -33,4 +33,21 @@ public interface IRadioService
     Task<IReadOnlyList<string>> GetPresetsAsync(CancellationToken ct = default);
     Task<IReadOnlyList<NavItem>> GetPresetItemsAsync(CancellationToken ct = default);
     Task SelectPresetAsync(int key, CancellationToken ct = default);
+
+    // Radio network settings (hardware-UI settings exposed via FSAPI).
+    Task<NetworkStatus> GetNetworkStatusAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<WifiNetwork>> ScanWifiNetworksAsync(CancellationToken ct = default);
+    Task SetWifiNetworkAsync(int apKey, string? passphrase, StaticIpConfig? staticIp = null, CancellationToken ct = default);
+    Task SetHiddenWifiNetworkAsync(string ssid, string? passphrase, bool secured = true, StaticIpConfig? staticIp = null, CancellationToken ct = default);
+    Task SetIpConfigAsync(StaticIpConfig? staticIp, CancellationToken ct = default);
+    Task SetWiredEnabledAsync(bool enabled, StaticIpConfig? staticIp = null, CancellationToken ct = default);
+    Task StartWpsAsync(CancellationToken ct = default);
+    Task CommitNetworkChangesAsync(CancellationToken ct = default);
+
+    // Other hardware-UI settings exposed via FSAPI.
+    Task<RadioSettings> GetRadioSettingsAsync(CancellationToken ct = default);
+    Task SetFriendlyNameAsync(string name, CancellationToken ct = default);
+    Task SetEqPresetAsync(int key, CancellationToken ct = default);
+    Task SetSleepTimerAsync(int minutes, CancellationToken ct = default);
+    Task SetClock24HourAsync(bool is24Hour, CancellationToken ct = default);
 }

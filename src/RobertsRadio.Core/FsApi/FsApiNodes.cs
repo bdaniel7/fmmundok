@@ -14,6 +14,18 @@ public static class FsApiNodes
         public const string FRIENDLY_NAME = "netRemote.sys.info.friendlyName"; // GET => c8_array
         public const string RADIO_ID = "netRemote.sys.info.radioId";       // GET => c8_array (MAC-like)
         public const string VERSION = "netRemote.sys.info.version";       // GET => c8_array
+        public const string SLEEP = "netRemote.sys.sleep";                 // GET/SET => remaining sleep time in seconds
+
+        public static class Clock
+        {
+            public const string MODE = "netRemote.sys.clock.mode";         // GET/SET => 0 = 12h, 1 = 24h
+            public const string SOURCE = "netRemote.sys.clock.source";     // GET/SET => time source key
+        }
+
+        public static class Caps
+        {
+            public const string EQ_PRESETS = "netRemote.sys.caps.eqPresets"; // LIST_GET_NEXT; label per key
+        }
 
         public static class Mode
         {
@@ -38,8 +50,52 @@ public static class FsApiNodes
 
         public static class Net
         {
-            public const string WLAN_CONNECTED = "netRemote.sys.net.wlan.connectedSSID";
-            public const string IP_ADDRESS = "netRemote.sys.net.ipConfig.address";
+            public const string COMMIT_CHANGES = "netRemote.sys.net.commitChanges"; // SET 1 applies staged network changes
+            public const string KEEP_CONNECTED = "netRemote.sys.net.keepConnected";
+
+            public static class Wlan
+            {
+                public const string CONNECTED_SSID = "netRemote.sys.net.wlan.connectedSSID"; // <array> hex-encoded SSID
+                public const string MAC_ADDRESS = "netRemote.sys.net.wlan.macAddress";
+                public const string RSSI = "netRemote.sys.net.wlan.rssi";
+                public const string INTERFACE_ENABLE = "netRemote.sys.net.wlan.interfaceEnable";
+                public const string REGION = "netRemote.sys.net.wlan.region";
+                public const string SCAN = "netRemote.sys.net.wlan.scan"; // SET 1 starts scan; GET 0 when done
+                public const string SCAN_LIST = "netRemote.sys.net.wlan.scanList"; // LIST_GET_NEXT; ssid hex, privacy, wpscapability
+                public const string SELECT_AP = "netRemote.sys.net.wlan.selectAP"; // u32 key from scanList
+                public const string SET_SSID = "netRemote.sys.net.wlan.setSSID"; // hidden/manual SSID (c8_array)
+                public const string SET_AUTH_TYPE = "netRemote.sys.net.wlan.setAuthType"; // 0 open, 2 WPA, 3 WPA2
+                public const string SET_ENC_TYPE = "netRemote.sys.net.wlan.setEncType"; // 0 none, 2 TKIP, 3 AES
+                public const string SET_PASSPHRASE = "netRemote.sys.net.wlan.setPassphrase"; // RSA/PKCS#1 v1.5 hex
+                public const string WPS_PIN = "netRemote.sys.net.wlan.wpsPinRead";
+                public const string PERFORM_WPS = "netRemote.sys.net.wlan.performWPS"; // SET 1 starts WPS
+            }
+
+            public static class Wired
+            {
+                public const string INTERFACE_ENABLE = "netRemote.sys.net.wired.interfaceEnable";
+                public const string MAC_ADDRESS = "netRemote.sys.net.wired.macAddress";
+            }
+
+            public static class IpConfig
+            {
+                public const string DHCP = "netRemote.sys.net.ipConfig.dhcp"; // u8 1 = DHCP, 0 = static
+                public const string ADDRESS = "netRemote.sys.net.ipConfig.address";
+                public const string SUBNET_MASK = "netRemote.sys.net.ipConfig.subnetMask";
+                public const string GATEWAY = "netRemote.sys.net.ipConfig.gateway";
+                public const string DNS_PRIMARY = "netRemote.sys.net.ipConfig.dnsPrimary";
+                public const string DNS_SECONDARY = "netRemote.sys.net.ipConfig.dnsSecondary";
+            }
+
+            // Backwards-compatible aliases for earlier code.
+            public const string WLAN_CONNECTED = Wlan.CONNECTED_SSID;
+            public const string IP_ADDRESS = IpConfig.ADDRESS;
+        }
+
+        public static class Rsa
+        {
+            public const string STATUS = "netRemote.sys.rsa.status"; // 0 = key not ready, 1 = ready
+            public const string PUBLIC_KEY = "netRemote.sys.rsa.publicKey"; // <c8_array>exponentHex:modulusHex</c8_array>
         }
     }
 

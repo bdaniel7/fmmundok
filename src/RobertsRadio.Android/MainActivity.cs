@@ -336,9 +336,15 @@ public class MainActivity : Activity
                 Resource.Id.menu_fm => PlayerActivity.ModeFm,
                 Resource.Id.menu_dlna => PlayerActivity.ModeDlna,
                 Resource.Id.menu_usb => PlayerActivity.ModeUsb,
+                Resource.Id.menu_network_settings => "network",
+                Resource.Id.menu_radio_settings => "settings",
                 _ => null
             };
-            if (mode is not null) openPlayer(mode);
+            if (mode == "network")
+                StartActivity(new Intent(this, typeof(NetworkSettingsActivity)));
+            else if (mode == "settings")
+                StartActivity(new Intent(this, typeof(RadioSettingsActivity)));
+            else if (mode is not null) openPlayer(mode);
         };
         menu.Show();
     }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="clock_format_options">
+        <item>@string/radio_settings_clock_12</item>
+        <item>@string/radio_settings_clock_24</item>
+    </string-array>
+</resources>

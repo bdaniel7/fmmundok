@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using RobertsRadio.Core.FsApi;
 using RobertsRadio.Core.Models;
 using RobertsRadio.Core.Services;
@@ -123,6 +125,174 @@ public class RadioServiceTests
         Assert.That(client.SetCalls, Is.Empty);
     }
 
+    [Test]
+    public void IpAddressConverter_RoundTripsDottedQuadAndHexSsid()
+    {
+        Assert.That(IpAddressConverter.TryToUInt32("10.0.0.36", out var ip), Is.True);
+        Assert.That(ip, Is.EqualTo(167772196u));
+        Assert.That(IpAddressConverter.FromUInt32("167772196"), Is.EqualTo("10.0.0.36"));
+        Assert.That(IpAddressConverter.FromUInt32("4294967040"), Is.EqualTo("255.255.255.0"));
+        Assert.That(IpAddressConverter.TryToUInt32("999.1.1.1", out _), Is.False);
+        Assert.That(IpAddressConverter.DecodeHexOrText("6d61747a3069643234"), Is.EqualTo("matz0id24"));
+        Assert.That(IpAddressConverter.DecodeHexOrText("plaintext"), Is.EqualTo("plaintext"));
+    }
+
+    [Test]
+    public void RsaPassphrase_EncryptsForRadioPublicKey()
+    {
+        using var rsa = RSA.Create(1024);
+        var p = rsa.ExportParameters(false);
+        // The radio format is exponentHex:modulusHex (some firmware reverses the order).
+        var key = Convert.ToHexString(p.Exponent!).ToLowerInvariant() + ":" +
+                  Convert.ToHexString(p.Modulus!).ToLowerInvariant();
+
+        var cipherHex = RsaPassphrase.Encrypt(key, "MySecretPass!");
+        var plain = rsa.Decrypt(Convert.FromHexString(cipherHex), RSAEncryptionPadding.Pkcs1);
+
+        Assert.That(Encoding.UTF8.GetString(plain), Is.EqualTo("MySecretPass!"));
+        Assert.That(cipherHex, Is.EqualTo(cipherHex.ToLowerInvariant()));
+    }
+
+    [Test]
+    public async Task GetNetworkStatusAsync_DecodesSsidAndIpAddresses()
+    {
+        var client = new FakeClient();
+        client.GetValues[FsApiNodes.Sys.Net.Wlan.CONNECTED_SSID] = new FsApiValue("array", "6d61747a3069643234");
+        client.GetValues[FsApiNodes.Sys.Net.Wlan.RSSI] = new FsApiValue("u8", "67");
+        client.GetValues[FsApiNodes.Sys.Net.IpConfig.ADDRESS] = new FsApiValue("u32", "167772196");
+        client.GetValues[FsApiNodes.Sys.Net.IpConfig.SUBNET_MASK] = new FsApiValue("u32", "4294967040");
+        client.GetValues[FsApiNodes.Sys.Net.IpConfig.GATEWAY] = new FsApiValue("u32", "167772162");
+        client.GetValues[FsApiNodes.Sys.Net.IpConfig.DHCP] = new FsApiValue("u8", "1");
+        client.GetValues[FsApiNodes.Sys.Net.Wlan.INTERFACE_ENABLE] = new FsApiValue("u8", "1");
+
+        var status = await new RadioService(new FakeConnection(client)).GetNetworkStatusAsync();
+
+        Assert.That(status.ConnectedSsid, Is.EqualTo("matz0id24"));
+        Assert.That(status.Rssi, Is.EqualTo(67));
+        Assert.That(status.IpAddress, Is.EqualTo("10.0.0.36"));
+        Assert.That(status.SubnetMask, Is.EqualTo("255.255.255.0"));
+        Assert.That(status.Gateway, Is.EqualTo("10.0.0.2"));
+        Assert.That(status.Dhcp, Is.True);
+        Assert.That(status.WlanEnabled, Is.True);
+    }
+
+    [Test]
+    public async Task ScanWifiNetworksAsync_DecodesHexSsidsAndPrivacy()
+    {
+        var client = new FakeClient();
+        client.GetValues[FsApiNodes.Sys.Net.Wlan.SCAN] = new FsApiValue("u8", "0");
+
+        var networks = await new RadioService(new FakeConnection(client)).ScanWifiNetworksAsync();
+
+        Assert.That(client.SetCalls[0].Node, Is.EqualTo(FsApiNodes.Sys.Net.Wlan.SCAN));
+        Assert.That(client.SetCalls[0].Value, Is.EqualTo("1"));
+        Assert.That(networks.Select(n => n.Ssid), Is.EqualTo(new[] { "matz0id24", "OpenNet" }));
+        Assert.That(networks[0].Secured, Is.True);
+        Assert.That(networks[0].Key, Is.EqualTo(20));
+        Assert.That(networks[1].Secured, Is.False);
+    }
+
+    [Test]
+    public async Task SetWifiNetworkAsync_StagesPassphraseAndStaticIpThenCommits()
+    {
+        using var rsa = RSA.Create(1024);
+        var p = rsa.ExportParameters(false);
+        var key = Convert.ToHexString(p.Modulus!).ToLowerInvariant() + ":" + Convert.ToHexString(p.Exponent!).ToLowerInvariant();
+        var client = new FakeClient();
+        client.GetValues[FsApiNodes.Sys.Rsa.STATUS] = new FsApiValue("u8", "1");
+        client.GetValues[FsApiNodes.Sys.Rsa.PUBLIC_KEY] = new FsApiValue("c8_array", key);
+
+        var staticIp = new StaticIpConfig("10.0.0.50", "255.255.255.0", "10.0.0.2", "10.0.0.4");
+        await new RadioService(new FakeConnection(client)).SetWifiNetworkAsync(20, "Secret123", staticIp);
+
+        Assert.That(client.SetCalls.Select(c => c.Node), Is.EqualTo(new[]
+        {
+            FsApiNodes.Sys.Net.Wlan.SELECT_AP,
+            FsApiNodes.Sys.Net.Wlan.SET_PASSPHRASE,
+            FsApiNodes.Sys.Net.IpConfig.DHCP,
+            FsApiNodes.Sys.Net.IpConfig.ADDRESS,
+            FsApiNodes.Sys.Net.IpConfig.SUBNET_MASK,
+            FsApiNodes.Sys.Net.IpConfig.GATEWAY,
+            FsApiNodes.Sys.Net.IpConfig.DNS_PRIMARY,
+            FsApiNodes.Sys.Net.IpConfig.DNS_SECONDARY,
+            FsApiNodes.Sys.Net.COMMIT_CHANGES,
+        }));
+        Assert.That(client.SetCalls[0].Value, Is.EqualTo("20"));
+        Assert.That(Encoding.UTF8.GetString(rsa.Decrypt(Convert.FromHexString(client.SetCalls[1].Value), RSAEncryptionPadding.Pkcs1)), Is.EqualTo("Secret123"));
+        Assert.That(client.SetCalls[3].Value, Is.EqualTo("167772210")); // 10.0.0.50
+        Assert.That(client.SetCalls[^1].Value, Is.EqualTo("1"));
+    }
+
+    [Test]
+    public async Task SetIpConfigAsync_NullSelectsDhcpAndCommits()
+    {
+        var client = new FakeClient();
+        await new RadioService(new FakeConnection(client)).SetIpConfigAsync(null);
+
+        Assert.That(client.SetCalls.Select(c => c.Node), Is.EqualTo(new[]
+        {
+            FsApiNodes.Sys.Net.IpConfig.DHCP,
+            FsApiNodes.Sys.Net.COMMIT_CHANGES,
+        }));
+        Assert.That(client.SetCalls[0].Value, Is.EqualTo("1"));
+    }
+
+    [Test]
+    public async Task CommitNetworkChangesAsync_ToleratesRadioDroppingConnection()
+    {
+        var client = new FakeClient();
+        client.SetThrowOnNode[FsApiNodes.Sys.Net.COMMIT_CHANGES] =
+            new FsApiException("Cannot reach radio at http://10.0.0.36: Connection reset", inner: new HttpRequestException());
+
+        await new RadioService(new FakeConnection(client)).CommitNetworkChangesAsync();
+
+        Assert.That(client.SetCalls[^1].Node, Is.EqualTo(FsApiNodes.Sys.Net.COMMIT_CHANGES));
+    }
+
+    [Test]
+    public async Task GetRadioSettingsAsync_ReadsFriendlyNameEqSleepClockAndMute()
+    {
+        var client = new FakeClient();
+        client.GetValues[FsApiNodes.Sys.FRIENDLY_NAME] = new FsApiValue("c8_array", "Roberto");
+        client.GetValues[FsApiNodes.Sys.Audio.EQ_PRESET] = new FsApiValue("u8", "2");
+        client.GetValues[FsApiNodes.Sys.SLEEP] = new FsApiValue("u32", "900");
+        client.GetValues[FsApiNodes.Sys.Clock.MODE] = new FsApiValue("u8", "1");
+        client.GetValues[FsApiNodes.Sys.Audio.MUTE] = new FsApiValue("u8", "0");
+
+        var settings = await new RadioService(new FakeConnection(client)).GetRadioSettingsAsync();
+
+        Assert.That(settings.FriendlyName, Is.EqualTo("Roberto"));
+        Assert.That(settings.EqPreset, Is.EqualTo(2));
+        Assert.That(settings.SleepSeconds, Is.EqualTo(900));
+        Assert.That(settings.Clock24Hour, Is.True);
+        Assert.That(settings.Muted, Is.False);
+        Assert.That(settings.EqPresets.Select(e => e.Label), Does.Contain("Jazz"));
+    }
+
+    [Test]
+    public async Task HardwareSettingSetters_UseVerifiedNodesAndUnits()
+    {
+        var client = new FakeClient();
+        var service = new RadioService(new FakeConnection(client));
+
+        await service.SetFriendlyNameAsync("Kitchen Radio");
+        await service.SetEqPresetAsync(5);
+        await service.SetSleepTimerAsync(15);
+        await service.SetSleepTimerAsync(0);
+        await service.SetClock24HourAsync(true);
+        await service.SetMuteAsync(true);
+
+        Assert.That(client.SetCalls, Is.EqualTo(new[]
+        {
+            new SetCall(FsApiNodes.Sys.FRIENDLY_NAME, "Kitchen Radio"),
+            new SetCall(FsApiNodes.Sys.Audio.EQ_PRESET, "5"),
+            new SetCall(FsApiNodes.Sys.SLEEP, "900"),
+            new SetCall(FsApiNodes.Sys.SLEEP, "0"),
+            new SetCall(FsApiNodes.Sys.Clock.MODE, "1"),
+            new SetCall(FsApiNodes.Sys.Audio.MUTE, "1"),
+        }));
+    }
+
     sealed record SetCall(string Node, string Value);
 
     sealed class FakeConnection(IFsApiClient client) : IRadioConnectionService
@@ -141,6 +311,7 @@ public class RadioServiceTests
     {
         public List<SetCall> SetCalls { get; } = new();
         public Dictionary<string, FsApiValue> GetValues { get; } = new();
+        public Dictionary<string, Exception> SetThrowOnNode { get; } = new();
 
         public Uri BaseUri => new("http://10.0.0.36/fsapi/");
         public string? SessionId => "1";
@@ -157,7 +328,7 @@ public class RadioServiceTests
         public Task SetAsync(string node, string value, CancellationToken ct = default)
         {
             SetCalls.Add(new SetCall(node, value));
-            return Task.CompletedTask;
+            return SetThrowOnNode.TryGetValue(node, out var ex) ? Task.FromException(ex) : Task.CompletedTask;
         }
 
         public Task<FsApiListResponse> ListGetNextAsync(string node, int startIndex = -1, int maxItems = 20, CancellationToken ct = default)
@@ -175,6 +346,19 @@ public class RadioServiceTests
                     <fsapiResponse><status>FS_OK</status>
                       <item key="0"><field name="name"><c8_array>Magic FM</c8_array></field></item>
                       <item key="1"><field name="name"><c8_array>Radio Clasic Jazz</c8_array></field></item>
+                    </fsapiResponse>
+                    """,
+                FsApiNodes.Sys.Caps.EQ_PRESETS => """
+                    <fsapiResponse><status>FS_LIST_END</status>
+                      <item key="0"><field name="label"><c8_array>My EQ</c8_array></field></item>
+                      <item key="1"><field name="label"><c8_array>Normal</c8_array></field></item>
+                      <item key="2"><field name="label"><c8_array>Jazz</c8_array></field></item>
+                    </fsapiResponse>
+                    """,
+                FsApiNodes.Sys.Net.Wlan.SCAN_LIST => """
+                    <fsapiResponse><status>FS_LIST_END</status>
+                      <item key="20"><field name="ssid"><array>6d61747a3069643234</array></field><field name="privacy"><u8>1</u8></field><field name="wpscapability"><u8>0</u8></field></item>
+                      <item key="21"><field name="ssid"><array>4f70656e4e6574</array></field><field name="privacy"><u8>0</u8></field><field name="wpscapability"><u8>1</u8></field></item>
                     </fsapiResponse>
                     """,
                 _ => "<fsapiResponse><status>FS_LIST_END</status></fsapiResponse>"

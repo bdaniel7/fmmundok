@@ -17,6 +17,8 @@ Android remote-control app for the **Roberts Stream 93i**, built with C# and **.
 - **DLNA / shared media**: browse media servers exposed by the radio's Media Player navigation and play tracks (same browse/play infrastructure as USB), with a dedicated “No DLNA servers found” empty screen and retry button.
 - **FM mode**: switch to FM, scan/previous/next, and list/select FM presets. If the radio/FSAPI provides a station name (e.g. RDS), the app remembers it locally and shows it next to the preset frequency.
 - **Mode switching**: Internet Radio, USB, DLNA/Shared media, FM from the menu.
+- **Network settings** (menu → Network settings): view the radio's current Wi-Fi, IP, DNS, and MAC details; scan for Wi-Fi networks and connect (prompting for the password when required), connect to a hidden SSID, use WPS, switch between DHCP and static IP, and enable/disable wired Ethernet. Wi-Fi passphrases are RSA-encrypted with the radio's public key; changes are staged and then committed (`netRemote.sys.net.commitChanges`) after a confirmation warning, because invalid settings can take the radio off Wi-Fi.
+- **Radio settings** (menu → Radio settings): change the friendly name shown by the radio, equalizer preset, the radio's own hardware sleep timer (in minutes; readback shows remaining time), 12/24-hour clock format, and mute.
 - **Android 6+ support**: `minSdkVersion 23` (Android 6.0 Marshmallow), universal APK (arm/arm64/x86/x64).
 
 ## How it works
@@ -35,6 +37,8 @@ Android remote-control app for the **Roberts Stream 93i**, built with C# and **.
 - A stale FSAPI session can return bare HTTP 404; the client recreates the session and retries once.
 - Internet Radio on this firmware reports status `6` after Stop; `play.control=1` does not resume from that state, while `play.control=0` resumes playback. The app handles this.
 - Music Player rejects real Stop (`control=0`) on this firmware; Pause is used.
+- Network changes must be staged with the `netRemote.sys.net.*` SET nodes and then applied with `netRemote.sys.net.commitChanges=1`; Wi-Fi passphrases are sent as lowercase hex of RSA PKCS#1 v1.5 ciphertext using `netRemote.sys.rsa.publicKey`, SSIDs are hex-encoded UTF-8, and IPv4 values are u32 big-endian dotted quads. When committing a network change the radio can switch networks before replying, so a lost HTTP response is treated as success and the UI warns before applying.
+- `netRemote.sys.sleep` is the radio's own sleep countdown in seconds; `netRemote.sys.clock.mode` is `0` for 12-hour and `1` for 24-hour.
 
 ## Solution structure
 
@@ -62,8 +66,8 @@ powershell -ExecutionPolicy Bypass -File .\build\build-android.ps1
 # Run core tests
 dotnet test .\tests\RobertsRadio.Core.Tests\RobertsRadio.Core.Tests.csproj -v minimal
 
-# Package Release APK to deploy/RobertsRadio-0.1.0.apk
-powershell -ExecutionPolicy Bypass -File .\build\package-android.ps1
+# Package Release APK to deploy/RobertsRadio-0.7.0.apk
+powershell -ExecutionPolicy Bypass -File .\build\package-android.ps1 -OutputName RobertsRadio-0.7.0.apk
 ```
 
 The Android project targets `net10.0-android` (supported) and can also build `net8.0-android` with SDK 8 via `build/net8/global.json`. Minimum Android version remains API 23.
@@ -75,7 +79,7 @@ See [`deploy/README.md`](deploy/README.md) for the packaged APK, checksum, and a
 Quick install:
 
 ```powershell
-adb install -r .\deploy\RobertsRadio-0.1.0.apk
+adb install -r .\deploy\RobertsRadio-0.7.0.apk
 ```
 
 The phone and Roberts 93i must be on the same LAN.

@@ -7,6 +7,8 @@
     <Project Path="tests/RobertsRadio.Core.Tests/RobertsRadio.Core.Tests.csproj" />
   </Folder>
   <Folder Name="/tools/">
+    <File Path="tools/FsApiSpike.ps1" />
+    <File Path="tools/ProbeSettings.ps1" />
     <Project Path="tools/RobertsRadio.Spike/RobertsRadio.Spike.csproj" />
   </Folder>
 </Solution>

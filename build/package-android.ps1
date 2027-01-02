@@ -18,7 +18,7 @@ param(
     [string]$Framework = "net10.0-android",
     [string]$JavaSdkDirectory = "",
     [string]$OutputDir = "",
-    [string]$OutputName = "RobertsRadio-0.6.0.apk"
+    [string]$OutputName = "RobertsRadio-0.7.0.apk"
 )
 
 $ErrorActionPreference = 'Stop'

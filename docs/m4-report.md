@@ -1,6 +1,6 @@
 # M4 - DLNA playback via the radio's nav (real-device check, 2026-12-20)
 
-Radio: Roberts Stream 93i "Roberto" at `http://10.0.0.36/fsapi`, PIN `1234`.
+Radio: Roberts Stream 93i "R" at `http://radio-ip/fsapi`, PIN ``.
 
 ## Browse path confirmed
 
@@ -14,8 +14,8 @@ key=1 type=0 USB playback
 Following **Shared media** listed two servers:
 
 ```text
-key=0 type=0 Plex Media Server: sonic
-key=1 type=0 WIN10-DEV: bdaniel7@gmail.com:
+key=0 type=0 dlna1:
+key=1 type=0 dnla2:
 ```
 
 A server contained Video / Music / Photos; Music contained Audio / Music Channels / Preferences;

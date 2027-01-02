@@ -1,6 +1,6 @@
 # M3 - USB / Media Player playback (real-device check, 2026-12-20)
 
-Radio: Roberts Stream 93i "Roberto" at `http://10.0.0.36/fsapi`, PIN `1234`.
+Radio: Roberts Stream 93i "R" at `http://server-ip/fsapi`, PIN ``.
 
 ## Critical finding: nav must be activated
 
